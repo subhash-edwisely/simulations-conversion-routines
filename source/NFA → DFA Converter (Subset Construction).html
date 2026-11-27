@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NFA → DFA Subset Construction</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --p1:#7400B8;--p2:#6930C3;--p3:#5E60CE;--p4:#5390D9;--p5:#4EA8DE;--p6:#48BFE3;--p7:#56CFE1;
+  --bg:#FFF;--sim-bg:#EFEFF3;--srf:#FFF;--srf2:#F5F5F8;--bdr:#E2E2EC;
+  --txt:#0D0D1A;--txt-m:#6B6B8A;--txt-d:#2D2D4E;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Outfit',sans-serif;background:var(--bg);color:var(--txt);height:100vh;overflow:hidden;display:flex;flex-direction:column}
+body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse at 12% 8%,rgba(116,0,184,.045) 0%,transparent 55%),radial-gradient(ellipse at 88% 92%,rgba(86,207,225,.045) 0%,transparent 55%);pointer-events:none;z-index:0}
+
+header{display:flex;align-items:center;gap:14px;padding:12px 24px;flex-shrink:0;position:relative;z-index:1}
+header::after{content:'';position:absolute;bottom:0;left:24px;right:24px;height:1px;background:linear-gradient(90deg,transparent,var(--p2),var(--p6),transparent)}
+.badge{font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:800;letter-spacing:2.5px;text-transform:uppercase;color:var(--p3);border:1.5px solid rgba(94,96,206,.28);padding:4px 12px;border-radius:100px;background:rgba(94,96,206,.06);white-space:nowrap}
+h1{font-size:21px;font-weight:800;letter-spacing:-.7px;background:linear-gradient(135deg,var(--p1),var(--p3) 42%,var(--p6) 82%,var(--p7));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;line-height:1.1;white-space:nowrap}
+
+/* ── GRID LAYOUT ── */
+.main-wrap{flex:1;display:grid;grid-template-columns:minmax(345px,450px) 1fr;gap:12px;padding:10px 24px 14px;min-height:0;position:relative;z-index:1}
+
+.left-col{display:flex;flex-direction:column;gap:8px;min-height:0;overflow:hidden}
+.right-col{display:flex;flex-direction:column;gap:10px;min-height:0}
+
+/* ── PANELS ── */
+.panel{background:var(--srf);border:1.5px solid var(--bdr);border-radius:13px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.035),0 4px 14px rgba(94,96,206,.025);transition:border-color .2s,box-shadow .2s}
+.panel:hover{border-color:rgba(94,96,206,.28);box-shadow:0 2px 8px rgba(0,0,0,.05),0 8px 22px rgba(94,96,206,.05)}
+.ph{padding:9px 14px;border-bottom:1.5px solid var(--bdr);display:flex;align-items:center;gap:7px;background:var(--srf2);flex-shrink:0}
+.ph-i{width:22px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0}
+.ph-t{font-size:10.5px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:var(--txt-d)}
+.pb{padding:10px 14px}
+
+/* ── PRESETS ── */
+.presets-row{display:flex;gap:5px;flex-wrap:wrap}
+.pp{padding:4px 10px;border-radius:100px;border:1.5px solid var(--bdr);background:var(--srf2);color:var(--txt-d);cursor:pointer;font-family:'Outfit',sans-serif;font-size:11px;font-weight:600;transition:all .15s;white-space:nowrap}
+.pp:hover{border-color:var(--p3);color:var(--txt);background:rgba(94,96,206,.06)}
+
+/* ── INPUTS ── */
+.ig2{display:grid;grid-template-columns:1fr 1fr;gap:7px 10px}
+.ig2 .full{grid-column:1/-1}
+.ig{display:flex;flex-direction:column;gap:2px}
+label{font-size:9px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--txt-m)}
+input[type="text"]{width:100%;background:var(--srf2);border:1.5px solid var(--bdr);border-radius:7px;padding:6px 9px;color:var(--txt);font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;outline:none;transition:border-color .15s,box-shadow .15s}
+input[type="text"]:focus{border-color:var(--p3);box-shadow:0 0 0 2.5px rgba(94,96,206,.11)}
+
+/* ── TRANS TABLE ── */
+.ttw{overflow-x:auto;border-radius:7px;border:1.5px solid var(--bdr);margin-top:5px}
+.tt{width:100%;border-collapse:collapse;font-family:'IBM Plex Mono',monospace;font-size:11px}
+.tt th{padding:4px 7px;background:var(--srf2);color:var(--txt-m);font-weight:700;text-align:center;border-bottom:1.5px solid var(--bdr);font-size:9.5px;letter-spacing:.5px}
+.tt td{padding:2px 3px;text-align:center;border-bottom:1px solid var(--bdr)}
+.tt tr:last-child td{border-bottom:none}
+.tt td input{background:0 0;border:none;border-bottom:1.5px solid var(--bdr);border-radius:0;padding:2px 3px;width:100%;text-align:center;color:var(--txt);font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:500;min-width:62px}
+.tt td input:focus{outline:none;border-bottom-color:var(--p3);box-shadow:none}
+.sb{display:inline-flex;align-items:center;padding:1px 5px;border-radius:100px;font-size:8.5px;font-weight:700}
+.sb-s{background:rgba(94,96,206,.09);color:var(--p3);border:1px solid rgba(94,96,206,.22)}
+.sb-a{background:rgba(86,207,225,.09);color:var(--p7);border:1px solid rgba(86,207,225,.22)}
+
+/* ── BUTTONS ── */
+.btn{display:inline-flex;align-items:center;gap:5px;padding:6px 13px;border-radius:7px;border:none;cursor:pointer;font-family:'Outfit',sans-serif;font-size:11.5px;font-weight:700;transition:all .15s;position:relative;overflow:hidden;white-space:nowrap}
+.btn::after{content:'';position:absolute;inset:0;background:#fff;opacity:0;transition:opacity .12s}
+.btn:hover::after{opacity:.1}
+.btn:active{transform:scale(.97)}
+.btn-p{background:linear-gradient(135deg,var(--p1),var(--p3));color:#fff;width:100%;justify-content:center;padding:9px;font-weight:800;box-shadow:0 3px 10px rgba(116,0,184,.22);letter-spacing:.2px}
+.btn-s{padding:5px 10px;font-size:11px;font-weight:600}
+.btn-sec{background:var(--srf2);border:1.5px solid var(--bdr);color:var(--txt-d)}
+.btn-ok{background:linear-gradient(135deg,var(--p4),var(--p7));color:#fff;box-shadow:0 2px 7px rgba(72,191,227,.2)}
+.br{display:flex;gap:5px;margin-top:6px}
+.br .btn{flex:1;justify-content:center}
+
+/* ── MSG ── */
+.msg{padding:6px 10px;border-radius:7px;font-size:11px;font-weight:600;margin-bottom:6px}
+.msg-e{background:rgba(116,0,184,.06);border:1.5px solid rgba(116,0,184,.2);color:var(--p1)}
+
+/* ── TESTER ── */
+.tr{display:flex;gap:7px;align-items:center}
+.tr input{flex:1}
+.tres{margin-top:7px;padding:7px 11px;border-radius:7px;font-size:11.5px;font-weight:700;display:none;align-items:center;gap:7px;animation:fu .22s ease}
+@keyframes fu{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:translateY(0)}}
+.tres.ac{display:flex;background:rgba(72,191,227,.07);border:1.5px solid rgba(72,191,227,.26);color:var(--p5)}
+.tres.rj{display:flex;background:rgba(116,0,184,.05);border:1.5px solid rgba(116,0,184,.18);color:var(--p1)}
+
+/* ── VIZ ── */
+.viz-p{flex:3;display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;background:var(--srf2);border-radius:7px;padding:3px;gap:2px;margin:6px 14px 0;flex-shrink:0}
+.tab{flex:1;padding:5px;text-align:center;font-size:11.5px;font-weight:700;color:var(--txt-m);cursor:pointer;border-radius:6px;transition:all .15s;border:none;background:none;font-family:'Outfit',sans-serif}
+.tab.active{background:linear-gradient(135deg,var(--p2),var(--p4));color:#fff;box-shadow:0 2px 5px rgba(94,96,206,.2)}
+.va{flex:1;position:relative;background:var(--sim-bg);border-radius:0 0 3px 3px;min-height:0}
+.va svg{width:100%;height:100%;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:10px;padding:7px 14px;border-top:1.5px solid var(--bdr);background:var(--srf2);flex-shrink:0}
+.li{display:flex;align-items:center;gap:5px;font-size:9.5px;font-weight:600;color:var(--txt-m)}
+.ld{width:8px;height:8px;border-radius:50%;border:2px solid}
+
+/* ── ZOOM ── */
+.zc{position:absolute;bottom:8px;right:8px;display:flex;flex-direction:column;align-items:center;gap:3px;z-index:10}
+.zb{width:26px;height:26px;border-radius:6px;border:1.5px solid var(--bdr);background:var(--srf);color:var(--txt);font-size:15px;font-weight:800;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 5px rgba(0,0,0,.07);transition:all .12s;font-family:'Outfit',sans-serif;padding:0}
+.zb:hover{background:var(--srf2);border-color:var(--p3);box-shadow:0 3px 9px rgba(94,96,206,.12)}
+.zb:active{transform:scale(.88)}
+.zb.zr{font-size:12px;color:var(--txt-m)}
+.zl{font-family:'IBM Plex Mono',monospace;font-size:9px;font-weight:700;color:var(--txt-m);background:var(--srf);border:1.5px solid var(--bdr);border-radius:4px;padding:1px 4px;min-width:32px;text-align:center}
+
+/* ── BOTTOM PANEL ── */
+.bot-p{flex:2;display:none;flex-direction:column;min-height:0}
+.bot-tabs{display:flex;background:var(--srf2);border-radius:7px;padding:3px;margin:0 0 5px;flex-shrink:0}
+.bt{flex:1;padding:5px;text-align:center;font-size:10.5px;font-weight:700;color:var(--txt-m);cursor:pointer;border-radius:6px;transition:all .15s;border:none;background:none;font-family:'Outfit',sans-serif}
+.bt.active{background:linear-gradient(135deg,var(--p2),var(--p4));color:#fff;box-shadow:0 2px 5px rgba(94,96,206,.2)}
+.btc{flex:1;min-height:0;overflow:hidden;display:none;flex-direction:column}
+.btc.active{display:flex}
+
+/* ── STEPS ── */
+.sl{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:4px;padding-right:3px;min-height:0}
+.sl::-webkit-scrollbar{width:3px}
+.sl::-webkit-scrollbar-track{background:0 0}
+.sl::-webkit-scrollbar-thumb{background:#c8c8e0;border-radius:3px}
+.si{display:flex;gap:8px;align-items:flex-start;padding:7px 9px;border-radius:7px;border:1.5px solid transparent;background:var(--srf2);transition:all .22s;animation:sii .22s ease forwards;opacity:0;transform:translateY(4px);flex-shrink:0}
+@keyframes sii{to{opacity:1;transform:translateY(0)}}
+.si.act{border-color:var(--p3);background:rgba(94,96,206,.05);box-shadow:0 0 0 1px rgba(94,96,206,.08)}
+.si.dn{opacity:.5}
+.si.cur{border-color:var(--p3)!important;background:rgba(94,96,206,.08)!important;box-shadow:0 0 0 2px rgba(94,96,206,.13),0 2px 8px rgba(94,96,206,.07)!important;transform:translateX(2px);transition:all .18s ease!important}
+.sn{width:20px;height:20px;border-radius:50%;background:linear-gradient(135deg,var(--p2),var(--p4));color:#fff;font-size:9.5px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-family:'IBM Plex Mono',monospace;margin-top:1px}
+.sn.dnn{background:linear-gradient(135deg,var(--p5),var(--p7))}
+.stx{font-size:11.5px;font-weight:500;color:var(--txt-d);line-height:1.4}
+.stx strong{color:var(--txt);font-weight:700}
+.stx code{font-family:'IBM Plex Mono',monospace;font-size:10.5px;font-weight:600;background:rgba(94,96,206,.09);padding:0 4px;border-radius:3px;color:var(--p2)}
+.sd{display:block;font-size:9.5px;font-weight:500;color:var(--txt-m);font-family:'IBM Plex Mono',monospace;line-height:1.65;margin-top:4px;padding:3px 0 1px 7px;border-left:2px solid rgba(94,96,206,.16)}
+.cb{display:flex;align-items:center;gap:7px;padding:7px 14px;border-top:1.5px solid var(--bdr);background:var(--srf2);flex-shrink:0}
+.cb .btn{padding:5px 10px;font-size:10.5px}
+.pb2{flex:1;height:3px;background:var(--bdr);border-radius:100px;overflow:hidden}
+.pf{height:100%;background:linear-gradient(90deg,var(--p1),var(--p3),var(--p6));border-radius:100px;transition:width .3s ease}
+.sc{font-size:10.5px;font-weight:700;color:var(--txt-m);font-family:'IBM Plex Mono',monospace;white-space:nowrap}
+
+/* ── SUBSET TABLE ── */
+stw{flex:1;overflow:auto;border-radius:7px;border:1.5px solid var(--bdr);min-height:0}
+.stb{width:100%;border-collapse:collapse;font-family:'IBM Plex Mono',monospace;font-size:10.5px}
+.stb th{padding:5px 9px;background:var(--srf2);color:var(--txt-m);font-weight:700;text-align:center;border-bottom:1.5px solid var(--bdr);position:sticky;top:0;z-index:1;font-size:9.5px;letter-spacing:.3px}
+.stb td{padding:4px 9px;text-align:center;border-bottom:1px solid var(--bdr);color:var(--txt);font-weight:500}
+.stb tr:hover td{background:rgba(94,96,206,.025)}
+.ch{display:inline-flex;align-items:center;padding:2px 6px;border-radius:100px;font-size:9.5px;font-weight:700}
+.ch-b{background:rgba(94,96,206,.09);color:var(--p2);border:1px solid rgba(94,96,206,.18)}
+.ch-g{background:rgba(72,191,227,.09);color:var(--p5);border:1px solid rgba(72,191,227,.18)}
+.ch-gr{background:rgba(100,116,139,.06);color:#64748b;border:1px solid rgba(100,116,139,.12)}
+
+/* ── ANIMATIONS ── */
+@keyframes npi{0%{transform:scale(0);opacity:0}60%{transform:scale(1.15);opacity:1}80%{transform:scale(.93)}100%{transform:scale(1);opacity:1}}
+@keyframes ed{from{stroke-dashoffset:300;opacity:0}to{stroke-dashoffset:0;opacity:1}}
+.btn-run{background:linear-gradient(135deg,var(--p1),var(--p3))!important;cursor:not-allowed!important;opacity:.85}
+.btn-run::before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent 0%,rgba(255,255,255,.18) 50%,transparent 100%);animation:shm 1.1s infinite}
+@keyframes shm{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:var(--srf2)}
+::-webkit-scrollbar-thumb{background:#c8c8e0;border-radius:3px}
+@media(max-width:900px){.main-wrap{grid-template-columns:1fr;overflow-y:auto}.bot-p{max-height:45%}}
+</style>
+</head>
+<body>
+<header>
+  <div class="badge">Automata Theory</div>
+  <h1>NFA → DFA Subset Construction</h1>
+</header>
+<div class="main-wrap">
+  <div class="left-col">
+    <div class="panel">
+      <div class="ph"><div class="ph-i" style="background:rgba(116,0,184,.09)">⚡</div><span class="ph-t">Examples</span></div>
+      <div class="pb" style="padding:8px 12px"><div class="presets-row" id="presets"></div></div>
+    </div>
+    <div class="panel" style="flex:1;display:flex;flex-direction:column;min-height:0">
+      <div class="ph"><div class="ph-i" style="background:rgba(94,96,206,.09)">✏️</div><span class="ph-t">NFA Definition</span></div>
+      <div class="pb" style="flex:1;overflow-y:auto;min-height:0">
+        <div id="errorMsg" class="msg msg-e" style="display:none"></div>
+        <div class="ig2">
+          <div class="ig"><label>States</label><input type="text" id="states" value="q0,q1,q2"></div>
+          <div class="ig"><label>Alphabet</label><input type="text" id="alphabet" value="a,b"></div>
+          <div class="ig"><label>Start State</label><input type="text" id="startState" value="q0"></div>
+          <div class="ig"><label>Accept States</label><input type="text" id="acceptStates" value="q2"></div>
+        </div>
+        <div id="transitionTable" class="ttw"></div>
+        <div class="br">
+          <button class="btn btn-s btn-sec" onclick="buildTable()">🔄 Rebuild</button>
+          <button class="btn btn-s btn-sec" onclick="resetAll()">🗑️ Reset</button>
+        </div>
+        <button class="btn btn-p" onclick="runConversion()">⚙️ Convert NFA → DFA</button>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="ph"><div class="ph-i" style="background:rgba(72,191,227,.10)">🧪</div><span class="ph-t">String Tester</span></div>
+      <div class="pb" style="padding:9px 12px">
+        <div class="tr"><input type="text" id="testString" placeholder="Enter string…"><button class="btn btn-s btn-ok" onclick="testString()">Test</button></div>
+        <div id="testResult" class="tres"></div>
+      </div>
+    </div>
+  </div>
+  <div class="right-col">
+    <div class="panel viz-p">
+      <div class="ph"><div class="ph-i" style="background:rgba(83,144,217,.10)">🔵</div><span class="ph-t" id="vizTitle">NFA Visualization</span></div>
+      <div class="tabs">
+        <button class="tab active" onclick="switchViz('nfa',this)">NFA</button>
+        <button class="tab" onclick="switchViz('dfa',this)">DFA Result</button>
+      </div>
+      <div class="va" id="vizArea"><svg id="vizSvg"></svg>
+        <div class="zc"><button class="zb" onclick="zoomViz(.2)" title="Zoom In">+</button><span class="zl" id="zoomLevel">100%</span><button class="zb" onclick="zoomViz(-.2)" title="Zoom Out">−</button><button class="zb zr" onclick="zoomReset()" title="Reset">⊙</button></div>
+      </div>
+      <div class="legend">
+        <div class="li"><div class="ld" style="border-color:#5E60CE;background:rgba(94,96,206,.10)"></div>NFA</div>
+        <div class="li"><div class="ld" style="border-color:#48BFE3;background:rgba(72,191,227,.10)"></div>DFA</div>
+        <div class="li"><div class="ld" style="border-color:#56CFE1;background:rgba(86,207,225,.10)"></div>Accept</div>
+        <div class="li"><div class="ld" style="border-color:#B0B0CC;background:#F5F5F8"></div>Dead ∅</div>
+      </div>
+    </div>
+    <div class="panel bot-p" id="bottomPanel">
+      <div class="pb" style="padding:7px 12px 3px;flex-shrink:0">
+        <div class="bot-tabs">
+          <button class="bt active" onclick="switchBot('steps',this)">Construction Steps</button>
+          <button class="bt" onclick="switchBot('table',this)">DFA Transition Table</button>
+        </div>
+      </div>
+      <div class="btc active" id="bc-steps" style="padding:0 12px 0">
+        <div class="sl" id="stepList"></div>
+        <div class="cb">
+          <button class="btn btn-s btn-sec" id="btnPrev" onclick="prevStep()" disabled>◀ Prev</button>
+          <div class="pb2"><div class="pf" id="progressFill" style="width:0%"></div></div>
+          <button class="btn btn-s btn-p" id="btnNext" onclick="nextStep()">Next ▶</button>
+          <button class="btn btn-s btn-ok" id="btnAll" onclick="runAllSteps()">Run All</button>
+          <span class="sc" id="stepCounter">0/0</span>
+        </div>
+      </div>
+      <div class="btc" id="bc-table" style="padding:0 12px 8px">
+        <div class="stw"><table class="stb" id="subsetTable"></table></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ════════════════════════════════════════════════════════════
+   STATE
+   ════════════════════════════════════════════════════════════ */
+let nfa={states:[],alphabet:[],start:'',accept:[],delta:{}};
+let dfaResult={states:[],start:'',accept:[],delta:{},subsetMap:{},realAlpha:[]};
+let conversionSteps=[],currentStep=-1,currentViz='nfa';
+let transInputs={},isRunningAll=false,vizZoom=1.0;
+const P={p1:'#7400B8',p2:'#6930C3',p3:'#5E60CE',p4:'#5390D9',p5:'#4EA8DE',p6:'#48BFE3',p7:'#56CFE1',dead:'#B0B0CC',deadFill:'#F5F5F8',text:'#0D0D1A'};
+const NS='http://www.w3.org/2000/svg';
+
+/* ════════════════════════════════════════════════════════════
+   PRESETS
+   ════════════════════════════════════════════════════════════ */
+const PRESETS=[
+  {name:"Ends with 'ab'",states:['q0','q1','q2'],alphabet:['a','b'],start:'q0',accept:['q2'],
+   delta:{q0:{a:['q0','q1'],b:['q0']},q1:{a:[],b:['q2']},q2:{a:[],b:[]}}},
+  {name:"Contains 'aba'",states:['q0','q1','q2','q3'],alphabet:['a','b'],start:'q0',accept:['q3'],
+   delta:{q0:{a:['q0','q1'],b:['q0']},q1:{a:[],b:['q2']},q2:{a:['q3'],b:[]},q3:{a:['q3'],b:['q3']}}},
+  {name:"Even a's",states:['q0','q1'],alphabet:['a','b'],start:'q0',accept:['q0'],
+   delta:{q0:{a:['q1'],b:['q0']},q1:{a:['q0'],b:['q1']}}},
+  {name:"ε-NFA",states:['q0','q1','q2','q3'],alphabet:['a','b','ε'],start:'q0',accept:['q3'],
+   delta:{q0:{a:['q1'],b:[],ε:['q2']},q1:{a:[],b:['q3'],ε:[]},q2:{a:[],b:['q2'],ε:['q3']},q3:{a:[],b:[],ε:[]}}}
+];
+function initPresets(){const c=document.getElementById('presets');PRESETS.forEach((p,i)=>{const b=document.createElement('button');b.className='pp';b.textContent=p.name;b.onclick=()=>loadPreset(i);c.appendChild(b)})}
+function loadPreset(i){
+  const p=PRESETS[i];
+  nfa=JSON.parse(JSON.stringify({states:p.states,alphabet:p.alphabet,start:p.start,accept:p.accept,delta:p.delta}));
+  document.getElementById('states').value=p.states.join(',');
+  document.getElementById('alphabet').value=p.alphabet.join(',');
+  document.getElementById('startState').value=p.start;
+  document.getElementById('acceptStates').value=p.accept.join(',');
+  buildTable(true);hideResults();drawNFA();
+}
+
+/* ════════════════════════════════════════════════════════════
+   TABLE BUILDER
+   ════════════════════════════════════════════════════════════ */
+function buildTable(fp=false){
+  if(!fp)readNFAHeader();
+  const{states,alphabet}=nfa,c=document.getElementById('transitionTable');
+  c.innerHTML='';if(!states.length||!alphabet.length)return;
+  const t=document.createElement('table');t.className='tt';
+  const hr=document.createElement('tr');
+  ['State',...alphabet].forEach(h=>{const th=document.createElement('th');th.textContent=h==='ε'?'ε-close':h;hr.appendChild(th)});
+  t.appendChild(hr);transInputs={};
+  states.forEach(s=>{
+    const row=document.createElement('tr'),td0=document.createElement('td');
+    let b=s;
+    if(s===nfa.start)b=`<span class="sb sb-s">→${s}</span>`;
+    if(nfa.accept.includes(s))b+=` <span class="sb sb-a">*</span>`;
+    td0.innerHTML=b;row.appendChild(td0);
+    alphabet.forEach(a=>{
+      const td=document.createElement('td'),inp=document.createElement('input');
+      inp.type='text';inp.placeholder='∅';
+      if(fp&&nfa.delta[s]&&nfa.delta[s][a])inp.value=nfa.delta[s][a].join(',')||'';
+      td.appendChild(inp);transInputs[`${s}__${a}`]=inp;row.appendChild(td);
+    });
+    t.appendChild(row);
+  });
+  c.appendChild(t);
+}
+function readNFAHeader(){
+  nfa.states=document.getElementById('states').value.split(',').map(s=>s.trim()).filter(Boolean);
+  nfa.alphabet=document.getElementById('alphabet').value.split(',').map(s=>s.trim()).filter(Boolean).map(s=>s==='eps'?'ε':s);
+  nfa.start=document.getElementById('startState').value.trim();
+  nfa.accept=document.getElementById('acceptStates').value.split(',').map(s=>s.trim()).filter(Boolean);
+}
+function readNFADelta(){
+  nfa.delta={};
+  nfa.states.forEach(s=>{nfa.delta[s]={};nfa.alphabet.forEach(a=>{
+    const inp=transInputs[`${s}__${a}`],v=inp?inp.value.trim():'';
+    nfa.delta[s][a]=(!v||v==='∅'||v==='ø')?[]:v.split(',').map(x=>x.trim()).filter(Boolean);
+  })});
+}
+
+/* ════════════════════════════════════════════════════════════
+   EPSILON CLOSURE
+   ════════════════════════════════════════════════════════════ */
+function epsilonClosure(states){
+  const c=new Set(states),st=[...states];
+  if(!nfa.alphabet.includes('ε'))return c;
+  while(st.length){const s=st.pop();((nfa.delta[s]&&nfa.delta[s]['ε'])||[]).forEach(t=>{if(!c.has(t)){c.add(t);st.push(t)}})}
+  return c;
+}
+function epsilonClosureDetail(states){
+  const closure=new Set(states),stack=[...states],traces=[];
+  if(!nfa.alphabet.includes('ε'))return{closure,traces,changed:false};
+  let changed=false;
+  while(stack.length){const s=stack.pop();((nfa.delta[s]&&nfa.delta[s]['ε'])||[]).forEach(t=>{
+    if(!closure.has(t)){closure.add(t);stack.push(t);traces.push(`${s} →ε ${t}`);changed=true}
+  })}
+  return{closure,traces,changed};
+}
+
+/* ════════════════════════════════════════════════════════════
+   SUBSET CONSTRUCTION (with detailed steps)
+   ════════════════════════════════════════════════════════════ */
+function subsetConstruct(){
+  const realAlpha=nfa.alphabet.filter(a=>a!=='ε');
+  const steps=[],dfaStateMap={},dfaDelta={},dfaAccept=[],dfaStates=[];
+  const hasEps=nfa.alphabet.includes('ε');
+
+  // ── Start state ──
+  const{closure:startCl,traces:startTr,changed:startEps}=epsilonClosureDetail([nfa.start]);
+  const startKey=[...startCl].sort().join(',');
+  const dfaStart=`{${startKey}}`;
+  dfaStateMap[startKey]=dfaStart;dfaStates.push(dfaStart);dfaDelta[dfaStart]={};
+
+  let initDetail='';
+  if(hasEps){
+    if(startEps) initDetail=startTr.join('<br>');
+    else initDetail=`No ε-transitions from ${nfa.start}`;
+  } else {
+    initDetail='Alphabet has no ε — closure is trivial';
+  }
+  if([...startCl].some(s=>nfa.accept.includes(s))) initDetail+='<br>Contains accept state(s) → DFA accept state';
+
+  steps.push({type:'init',text:`ε-closure(<strong>${nfa.start}</strong>) = <code>${dfaStart}</code>`,detail:initDetail,highlight:dfaStart});
+
+  const queue=[startCl],visited=new Set([startKey]);
+
+  while(queue.length){
+    const currentSet=queue.shift();
+    const currentKey=[...currentSet].sort().join(',');
+    const currentDFA=dfaStateMap[currentKey];
+
+    let isAcc=false;currentSet.forEach(s=>{if(nfa.accept.includes(s))isAcc=true});
+    if(isAcc&&!dfaAccept.includes(currentDFA))dfaAccept.push(currentDFA);
+
+    realAlpha.forEach(a=>{
+      // Per-NFA-state transitions
+      const lines=[];const reachable=new Set();
+      [...currentSet].sort().forEach(s=>{
+        const tgts=(nfa.delta[s]&&nfa.delta[s][a])||[];
+        const ts=tgts.length?`{${tgts.sort().join(',')}}`:'∅';
+        lines.push(`${s}→${a} ${ts}`);
+        tgts.forEach(t=>reachable.add(t));
+      });
+
+      const unionStr=reachable.size?`{${[...reachable].sort().join(',')}}`:'∅';
+      const{closure:closed,traces:epsTr,changed:epsCh}=epsilonClosureDetail([...reachable]);
+      const newKey=[...closed].sort().join(',');
+
+      // Build detail HTML
+      let detail=lines.join('&ensp;');
+      if(reachable.size) detail+=`<br>Union: ${unionStr}`;
+      if(hasEps){
+        if(epsCh) detail+=`<br>ε-closure adds: ${epsTr.join(', ')}`;
+        else if(reachable.size) detail+=`<br>ε-closure: no additional states`;
+      }
+
+      let newDFA;
+      if(newKey===''){
+        newDFA='∅';
+        steps.push({type:'transition',text:`δ(<code>${currentDFA}</code>, <code>${a}</code>) → <code>∅</code>`,detail,from:currentDFA,symbol:a,to:'∅'});
+      } else {
+        if(!dfaStateMap[newKey]){
+          const lbl=`{${newKey}}`;
+          dfaStateMap[newKey]=lbl;dfaStates.push(lbl);dfaDelta[lbl]={};
+          queue.push(closed);visited.add(newKey);
+          let extra='';
+          if([...closed].some(s=>nfa.accept.includes(s))) extra='<br>Contains accept state(s) → DFA accept state';
+          steps.push({type:'new_state',text:`δ(<code>${currentDFA}</code>, <code>${a}</code>) = <code>${lbl}</code> — new state`,detail:detail+extra,from:currentDFA,symbol:a,to:lbl,isNew:true});
+        } else {
+          steps.push({type:'transition',text:`δ(<code>${currentDFA}</code>, <code>${a}</code>) → <code>${dfaStateMap[newKey]}</code>`,detail,from:currentDFA,symbol:a,to:dfaStateMap[newKey]});
+        }
+        newDFA=dfaStateMap[newKey];
+      }
+      dfaDelta[currentDFA][a]=newDFA;
+    });
+  }
+
+  const hasDead=Object.values(dfaDelta).some(t=>Object.values(t).includes('∅'));
+  if(hasDead){
+    dfaStates.push('∅');dfaDelta['∅']={};
+    realAlpha.forEach(a=>{dfaDelta['∅'][a]='∅'});
+    steps.push({type:'dead',text:'Added dead state <code>∅</code> for completeness',detail:realAlpha.map(a=>`δ(∅, ${a}) = ∅`).join('<br>')});
+  }
+
+  steps.push({type:'done',
+    text:`Conversion complete — <strong>${dfaStates.length}</strong> DFA states, <strong>${dfaAccept.length}</strong> accept state(s)`,
+    detail:dfaAccept.length?`Accept states: ${dfaAccept.map(s=>`<code>${s}</code>`).join(', ')}`:'No accept states in DFA'
+  });
+
+  dfaResult={states:dfaStates,start:dfaStart,accept:dfaAccept,delta:dfaDelta,subsetMap:dfaStateMap,realAlpha};
+  return steps;
+}
+
+/* ════════════════════════════════════════════════════════════
+   CONVERSION
+   ════════════════════════════════════════════════════════════ */
+function runConversion(){
+  hideError();isRunningAll=false;
+  const ba=document.getElementById('btnAll');if(ba){ba.classList.remove('btn-run');ba.textContent='Run All'}
+  readNFAHeader();readNFADelta();
+  if(!nfa.states.length)return showError('Define at least one state.');
+  if(!nfa.alphabet.length)return showError('Define an alphabet.');
+  if(!nfa.start)return showError('Specify a start state.');
+  if(!nfa.states.includes(nfa.start))return showError(`'${nfa.start}' not in states.`);
+  conversionSteps=subsetConstruct();currentStep=-1;
+  document.getElementById('bottomPanel').style.display='flex';
+  renderSubsetTable();switchViz('dfa',document.querySelectorAll('.tab')[1]);
+  switchBot('steps',document.querySelectorAll('.bt')[0]);
+  document.getElementById('vizTitle').textContent='DFA (Building…)';
+  updateStepDisplay();nextStep();
+}
+
+/* ════════════════════════════════════════════════════════════
+   STEP NAVIGATION
+   ════════════════════════════════════════════════════════════ */
+function nextStep(){if(isRunningAll)return;if(currentStep<conversionSteps.length-1){currentStep++;updateStepDisplay();if(currentViz==='dfa')drawDFAUpToStep(currentStep)}}
+function prevStep(){if(isRunningAll)return;if(currentStep>0){currentStep--;updateStepDisplay();if(currentViz==='dfa')drawDFAUpToStep(currentStep)}}
+function runAllSteps(){
+  if(isRunningAll)return;isRunningAll=true;
+  const ba=document.getElementById('btnAll'),bn=document.getElementById('btnNext'),bp=document.getElementById('btnPrev');
+  ba.classList.add('btn-run');ba.textContent='⏳';bn.disabled=true;bp.disabled=true;
+  if(currentViz!=='dfa')switchViz('dfa',document.querySelectorAll('.tab')[1]);
+  (function go(i){
+    if(i>=conversionSteps.length){isRunningAll=false;ba.classList.remove('btn-run');ba.textContent='Run All';bn.disabled=currentStep>=conversionSteps.length-1;bp.disabled=currentStep<=0;drawDFA();document.getElementById('vizTitle').textContent='DFA (Complete ✓)';return}
+    currentStep=i;updateStepDisplay(true);drawDFAUpToStep(currentStep);setTimeout(()=>go(i+1),420);
+  })(currentStep+1);
+}
+function updateStepDisplay(hc=false){
+  const list=document.getElementById('stepList'),total=conversionSteps.length,show=Math.min(currentStep+1,total);
+  if(hc&&list.children.length===currentStep){
+    const prev=list.querySelector('.cur');if(prev){prev.classList.remove('cur');prev.classList.add('dn')}
+    const div=document.createElement('div');div.className='si act cur';
+    const nd=document.createElement('div');nd.className='sn';nd.textContent=currentStep+1;
+    const tx=document.createElement('div');tx.className='stx';tx.innerHTML=conversionSteps[currentStep].text;
+    if(conversionSteps[currentStep].detail){const d=document.createElement('span');d.className='sd';d.innerHTML=conversionSteps[currentStep].detail;tx.appendChild(d)}
+    div.appendChild(nd);div.appendChild(tx);list.appendChild(div);
+    setTimeout(()=>{list.scrollTop=list.scrollHeight},25);
+  }else{
+    list.innerHTML='';
+    for(let i=0;i<show;i++){
+      const div=document.createElement('div');div.className=`si ${i===currentStep?'act':'dn'}`;div.style.animationDelay=`${i*.015}s`;
+      const nd=document.createElement('div');nd.className=`sn ${i<currentStep?'dnn':''}`;nd.textContent=i+1;
+      const tx=document.createElement('div');tx.className='stx';tx.innerHTML=conversionSteps[i].text;
+      if(conversionSteps[i].detail){const d=document.createElement('span');d.className='sd';d.innerHTML=conversionSteps[i].detail;tx.appendChild(d)}
+      div.appendChild(nd);div.appendChild(tx);list.appendChild(div);
+    }
+    setTimeout(()=>{list.scrollTop=list.scrollHeight},50);
+  }
+  const pct=total>1?(currentStep/(total-1))*100:0;
+  document.getElementById('progressFill').style.width=pct+'%';
+  document.getElementById('stepCounter').textContent=`${show}/${total}`;
+  if(!isRunningAll){document.getElementById('btnPrev').disabled=currentStep<=0;document.getElementById('btnNext').disabled=currentStep>=total-1}
+}
+
+/* ════════════════════════════════════════════════════════════
+   SUBSET TABLE
+   ════════════════════════════════════════════════════════════ */
+function renderSubsetTable(){
+  const table=document.getElementById('subsetTable'),ra=dfaResult.realAlpha;
+  table.innerHTML='';
+  const hr=document.createElement('tr');
+  ['','DFA State',...ra,'Accept?'].forEach(h=>{const th=document.createElement('th');th.textContent=h;hr.appendChild(th)});
+  table.appendChild(hr);
+  dfaResult.states.forEach(s=>{
+    const row=document.createElement('tr');
+    const td0=document.createElement('td');if(s===dfaResult.start)td0.innerHTML='<span style="color:var(--p3);font-weight:800">→</span>';row.appendChild(td0);
+    const td1=document.createElement('td');const ch=document.createElement('span');
+    ch.className=`chip ${s==='∅'?'ch-gr':dfaResult.accept.includes(s)?'ch-g':'ch-b'}`;ch.textContent=s;td1.appendChild(ch);row.appendChild(td1);
+    ra.forEach(a=>{const td=document.createElement('td');const tgt=(dfaResult.delta[s]&&dfaResult.delta[s][a])||'∅';
+      const c2=document.createElement('span');c2.className=`chip ${tgt==='∅'?'ch-gr':dfaResult.accept.includes(tgt)?'ch-g':'ch-b'}`;c2.textContent=tgt;td.appendChild(c2);row.appendChild(td)});
+    const tdA=document.createElement('td');
+    tdA.innerHTML=dfaResult.accept.includes(s)?'<span class="sb sb-a">✓</span>':'<span style="color:var(--txt-m);font-size:10px;font-weight:600">—</span>';
+    row.appendChild(tdA);table.appendChild(row);
+  });
+}
+
+/* ════════════════════════════════════════════════════════════
+   VIZ SWITCHING
+   ════════════════════════════════════════════════════════════ */
+function switchViz(type,el){
+  currentViz=type;document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');
+  document.getElementById('vizTitle').textContent=type==='nfa'?'NFA Visualization':'DFA (Building…)';
+  if(type==='nfa')drawNFA();else drawDFAUpToStep(currentStep);
+}
+function switchBot(id,el){
+  document.querySelectorAll('.bt').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.btc').forEach(c=>c.classList.remove('active'));
+  if(el)el.classList.add('active');
+  document.getElementById('bc-'+id).classList.add('active');
+}
+
+/* ════════════════════════════════════════════════════════════
+   SVG DRAWING
+   ════════════════════════════════════════════════════════════ */
+function clearSvg(){const s=document.getElementById('vizSvg');s.innerHTML='';return s}
+function applyZoom(){
+  const svg=document.getElementById('vizSvg'),g=svg.querySelector('g');if(!g)return;
+  const{W,H}=getVD();g.setAttribute('transform',`translate(${W/2*(1-vizZoom)},${H/2*(1-vizZoom)}) scale(${vizZoom})`);
+  document.getElementById('zoomLevel').textContent=Math.round(vizZoom*100)+'%';
+}
+function zoomViz(d){vizZoom=Math.min(3,Math.max(.2,vizZoom+d));applyZoom()}
+function zoomReset(){vizZoom=1;applyZoom()}
+function getVD(){const a=document.getElementById('vizArea');return{W:a.clientWidth||700,H:a.clientHeight||360}}
+
+let dfaNewS=null,dfaNewE=null;
+
+function getSnap(si){
+  const states=new Set(),edges=[];
+  if(!dfaResult.states.length)return{states,edges};
+  states.add(dfaResult.start);
+  for(let i=0;i<=si&&i<conversionSteps.length;i++){
+    const s=conversionSteps[i];
+    if(s.type==='init')states.add(dfaResult.start);
+    else if(s.type==='new_state'){states.add(s.from);states.add(s.to);edges.push({from:s.from,to:s.to,label:s.symbol,isNew:true})}
+    else if(s.type==='transition'){states.add(s.from);if(s.to)states.add(s.to);edges.push({from:s.from,to:s.to,label:s.symbol})}
+    else if(s.type==='dead'){states.add('∅');dfaResult.realAlpha.forEach(a=>edges.push({from:'∅',to:'∅',label:a}))}
+  }
+  const seen=new Set();
+  return{states:[...states],edges:edges.filter(e=>{const k=`${e.from}__${e.to}__${e.label}`;if(seen.has(k))return false;seen.add(k);return true})};
+}
+
+function drawDFAUpToStep(si){
+  if(!dfaResult.states.length)return;
+  const{states,edges}=getSnap(si),step=conversionSteps[si];
+  dfaNewS=null;dfaNewE=null;
+  if(step){
+    if(step.type==='new_state'){dfaNewS=step.to;dfaNewE=`${step.from}__${step.to}`}
+    else if(step.type==='transition')dfaNewE=`${step.from}__${step.to}`;
+    else if(step.type==='dead')dfaNewS='∅';
+    else if(step.type==='done')document.getElementById('vizTitle').textContent='DFA (Complete ✓)';
+  }
+  drawAuto(states,edges,dfaResult.start,dfaResult.accept,false,dfaResult.states);
+}
+
+function drawDFA(){
+  if(!dfaResult.states.length)return;
+  const tr=[];dfaResult.states.forEach(s=>{dfaResult.realAlpha.forEach(a=>{const t=dfaResult.delta[s]&&dfaResult.delta[s][a];if(t)tr.push({from:s,to:t,label:a})})});
+  dfaNewS=null;dfaNewE=null;drawAuto(dfaResult.states,tr,dfaResult.start,dfaResult.accept,false);
+  document.getElementById('vizTitle').textContent='DFA (Complete ✓)';
+}
+
+function drawNFA(){
+  if(!nfa.states.length)return;readNFADelta();
+  const tr=[];nfa.states.forEach(s=>{nfa.alphabet.forEach(a=>{((nfa.delta[s]&&nfa.delta[s][a])||[]).forEach(t=>tr.push({from:s,to:t,label:a==='ε'?'ε':a}))})});
+  dfaNewS=null;dfaNewE=null;drawAuto(nfa.states,tr,nfa.start,nfa.accept,true);
+}
+
+function drawAuto(states,transitions,startState,acceptStates,isNFA,allLay){
+  const svg=clearSvg(),{W,H}=getVD();
+  const ls=allLay||states,n=ls.length;
+  const cx=W/2,cy=H/2,rx=Math.min(W*.38,230),ry=Math.min(H*.38,160);
+  const pos={};
+  ls.forEach((s,i)=>{const a=(i/n)*2*Math.PI-Math.PI/2;pos[s]={x:cx+rx*Math.cos(a),y:cy+ry*Math.sin(a)}});
+  const R=Math.min(28,Math.max(18,Math.min(rx,ry)/4.5));
+
+  // Defs
+  const defs=document.createElementNS(NS,'defs');
+  [{id:'an',c:P.p3},{id:'ad',c:P.p6},{id:'adl',c:P.dead},{id:'anw',c:P.p1},{id:'as',c:P.p3}].forEach(({id,c})=>{
+    const m=document.createElementNS(NS,'marker');m.setAttribute('id',id);m.setAttribute('markerWidth','8');m.setAttribute('markerHeight','8');m.setAttribute('refX','6');m.setAttribute('refY','3');m.setAttribute('orient','auto');
+    const p=document.createElementNS(NS,'polygon');p.setAttribute('points','0 0,8 3,0 6');p.setAttribute('fill',c);m.appendChild(p);defs.appendChild(m);
+  });
+  const fl=document.createElementNS(NS,'filter');fl.setAttribute('id','glow');fl.setAttribute('x','-50%');fl.setAttribute('y','-50%');fl.setAttribute('width','200%');fl.setAttribute('height','200%');
+  const bl=document.createElementNS(NS,'feGaussianBlur');bl.setAttribute('stdDeviation','4');bl.setAttribute('result','cb');
+  const mg=document.createElementNS(NS,'feMerge');const m1=document.createElementNS(NS,'feMergeNode');m1.setAttribute('in','cb');const m2=document.createElementNS(NS,'feMergeNode');m2.setAttribute('in','SourceGraphic');
+  mg.appendChild(m1);mg.appendChild(m2);fl.appendChild(bl);fl.appendChild(mg);defs.appendChild(fl);
+  svg.appendChild(defs);
+  const g=document.createElementNS(NS,'g');svg.appendChild(g);
+
+  // Edge grouping
+  const em={};
+  transitions.forEach(t=>{const k=`${t.from}__${t.to}`;if(!em[k])em[k]={from:t.from,to:t.to,labels:[]};if(!em[k].labels.includes(t.label))em[k].labels.push(t.label)});
+
+  // Draw edges
+  Object.values(em).forEach(edge=>{
+    const{from,to,labels}=edge;if(!pos[from]||!pos[to])return;
+    const ek=`${from}__${to}`,isNew=ek===dfaNewE,label=labels.join(',');
+    const isDead=from==='∅'||to==='∅';
+    const color=isNew?P.p1:isDead?P.dead:isNFA?P.p3:P.p6;
+    const marker=isNew?'anw':isDead?'adl':isNFA?'an':'ad';
+    const sw=isNew?'2.8':'2';
+
+    if(from===to){
+      const x2=pos[from].x,y2=pos[from].y-R;
+      const path=document.createElementNS(NS,'path');
+      path.setAttribute('d',`M ${x2-12} ${y2} C ${x2-30} ${y2-R*.9} ${x2+30} ${y2-R*.9} ${x2+12} ${y2}`);
+      path.setAttribute('fill','none');path.setAttribute('stroke',color);path.setAttribute('stroke-width',sw);
+      path.setAttribute('marker-end',`url(#${marker})`);
+      if(isNew){path.setAttribute('filter','url(#glow)');path.setAttribute('stroke-dasharray','300');path.setAttribute('stroke-dashoffset','300');path.style.animation='ed .38s ease forwards'}
+      g.appendChild(path);
+      const txt=document.createElementNS(NS,'text');txt.setAttribute('x',x2);txt.setAttribute('y',y2-R*.7);
+      txt.setAttribute('text-anchor','middle');txt.setAttribute('fill',color);
+      txt.setAttribute('font-size',Math.min(11,R*.45));txt.setAttribute('font-weight',isNew?'800':'700');
+      txt.setAttribute('font-family','IBM Plex Mono,monospace');txt.textContent=label;g.appendChild(txt);
+    }else{
+      const x1=pos[from].x,y1=pos[from].y,x2=pos[to].x,y2=pos[to].y;
+      const dx=x2-x1,dy=y2-y1,len=Math.sqrt(dx*dx+dy*dy)||1,ux=dx/len,uy=dy/len;
+      const nc=em[`${to}__${from}`]!==undefined;
+      const off=nc?20:0,nx=-uy,ny=ux;
+      const mx=(x1+x2)/2+nx*off,my=(y1+y2)/2+ny*off;
+      const sx=x1+ux*R,sy=y1+uy*R,ex=x2-ux*(R+7),ey=y2-uy*(R+7);
+      const path=document.createElementNS(NS,'path');
+      path.setAttribute('d',off?`M ${sx} ${sy} Q ${mx} ${my} ${ex} ${ey}`:`M ${sx} ${sy} L ${ex} ${ey}`);
+      path.setAttribute('fill','none');path.setAttribute('stroke',color);path.setAttribute('stroke-width',sw);
+      path.setAttribute('marker-end',`url(#${marker})`);
+      if(isNew){path.setAttribute('filter','url(#glow)');path.setAttribute('stroke-dasharray','300');path.setAttribute('stroke-dashoffset','300');path.style.animation='ed .38s ease forwards'}
+      g.appendChild(path);
+      const txt=document.createElementNS(NS,'text');txt.setAttribute('x',mx);txt.setAttribute('y',my-6);
+      txt.setAttribute('text-anchor','middle');txt.setAttribute('fill',color);
+      txt.setAttribute('font-size',Math.min(11,R*.45));txt.setAttribute('font-weight',isNew?'800':'700');
+      txt.setAttribute('font-family','IBM Plex Mono,monospace');txt.textContent=label;g.appendChild(txt);
+    }
+  });
+
+  // Draw nodes
+  states.forEach(s=>{
+    if(!pos[s])return;
+    const{x,y}=pos[s];
+    const isAcc=acceptStates.includes(s),isStart=s===startState,isDead=s==='∅',isNew=s===dfaNewS;
+    const fill=isNew?'rgba(116,0,184,.13)':isDead?P.deadFill:isAcc?'rgba(86,207,225,.12)':isNFA?'rgba(94,96,206,.11)':'rgba(72,191,227,.11)';
+    const stroke=isNew?P.p1:isDead?P.dead:isAcc?P.p7:isNFA?P.p3:P.p6;
+    const fs=Math.min(12,R*.5);
+
+    if(isAcc){
+      const o=document.createElementNS(NS,'circle');o.setAttribute('cx',x);o.setAttribute('cy',y);o.setAttribute('r',R+5);
+      o.setAttribute('fill','none');o.setAttribute('stroke',isNew?P.p1:P.p7);o.setAttribute('stroke-width','2');
+      o.setAttribute('stroke-dasharray','4 3');o.setAttribute('opacity','.6');g.appendChild(o);
+    }
+    const c=document.createElementNS(NS,'circle');c.setAttribute('cx',x);c.setAttribute('cy',y);c.setAttribute('r',R);
+    c.setAttribute('fill',fill);c.setAttribute('stroke',stroke);c.setAttribute('stroke-width',isNew?'3':'2.5');
+    if(isNew){c.setAttribute('filter','url(#glow)');c.style.transformOrigin=`${x}px ${y}px`;c.style.animation='npi .35s cubic-bezier(.34,1.56,.64,1) forwards'}
+    g.appendChild(c);
+
+    if(isStart){
+      const ar=document.createElementNS(NS,'path');ar.setAttribute('d',`M ${x-R-22} ${y} L ${x-R-4} ${y}`);
+      ar.setAttribute('fill','none');ar.setAttribute('stroke',P.p3);ar.setAttribute('stroke-width','2.5');ar.setAttribute('marker-end','url(#as)');g.appendChild(ar);
+    }
+
+    const txt=document.createElementNS(NS,'text');txt.setAttribute('x',x);txt.setAttribute('y',y+fs*.35);
+    txt.setAttribute('text-anchor','middle');txt.setAttribute('fill',isDead?'#6B6B8A':P.text);
+    txt.setAttribute('font-size',fs);txt.setAttribute('font-weight','700');
+    txt.setAttribute('font-family','IBM Plex Mono,monospace');
+    txt.textContent=s.length>12?s.substring(0,11)+'…':s;g.appendChild(txt);
+
+    const tt=document.createElementNS(NS,'title');tt.textContent=`${s}${isStart?' [start]':''}${isAcc?' [accept]':''}`;c.appendChild(tt);
+  });
+
+  applyZoom();
+}
+
+/* ════════════════════════════════════════════════════════════
+   STRING TESTER
+   ════════════════════════════════════════════════════════════ */
+function testString(){
+  const str=document.getElementById('testString').value,rd=document.getElementById('testResult');
+  rd.className='tres';rd.style.display='none';
+  if(!dfaResult.states.length){alert('Run the conversion first.');return}
+  let state=dfaResult.start,path=[state];
+  for(const ch of str){
+    const next=dfaResult.delta[state]&&dfaResult.delta[state][ch];
+    if(!next){rd.className='tres rj';rd.innerHTML=`✗ Rejected — '<strong>${ch}</strong>' has no transition from <code style="font-family:'IBM Plex Mono',monospace">${state}</code>`;rd.style.display='flex';return}
+    state=next;path.push(state);
+  }
+  if(dfaResult.accept.includes(state)){rd.className='tres ac';rd.innerHTML=`✓ Accepted — <code style="font-family:'IBM Plex Mono',monospace;font-size:10px">${path.join(' → ')}</code>`}
+  else{rd.className='tres rj';rd.innerHTML=`✗ Rejected — ended in <code style="font-family:'IBM Plex Mono',monospace">${state}</code>`}
+  rd.style.display='flex';
+}
+
+/* ════════════════════════════════════════════════════════════
+   UTILS
+   ════════════════════════════════════════════════════════════ */
+function showError(m){const e=document.getElementById('errorMsg');e.textContent=m;e.style.display=''}
+function hideError(){document.getElementById('errorMsg').style.display='none'}
+function hideResults(){document.getElementById('bottomPanel').style.display='none';document.getElementById('stepList').innerHTML='';document.getElementById('testResult').style.display='none'}
+function resetAll(){
+  isRunningAll=false;nfa={states:[],alphabet:[],start:'',accept:[],delta:{}};
+  dfaResult={states:[],start:'',accept:[],delta:{},subsetMap:{},realAlpha:[]};
+  conversionSteps=[];currentStep=-1;
+  document.getElementById('states').value='';document.getElementById('alphabet').value='';
+  document.getElementById('startState').value='';document.getElementById('acceptStates').value='';
+  document.getElementById('transitionTable').innerHTML='';clearSvg();hideResults();hideError();
+}
+
+/* ════════════════════════════════════════════════════════════
+   INIT
+   ════════════════════════════════════════════════════════════ */
+initPresets();
+['states','alphabet','startState','acceptStates'].forEach(id=>{
+  document.getElementById(id).addEventListener('change',()=>{readNFAHeader();buildTable()});
+});
+document.getElementById('testString').addEventListener('keydown',e=>{if(e.key==='Enter')testString()});
+
+let rTimer;
+window.addEventListener('resize',()=>{clearTimeout(rTimer);rTimer=setTimeout(()=>{if(currentViz==='nfa')drawNFA();else drawDFAUpToStep(currentStep)},120)});
+
+loadPreset(0,true);
+</script>
+</body>
+</html>

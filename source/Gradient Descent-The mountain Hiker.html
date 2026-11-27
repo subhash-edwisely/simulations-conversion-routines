@@ -1,0 +1,1856 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"/>
+<title>The Mountain Hiker — Gradient Descent</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+/* ── DESIGN TOKENS ── */
+:root {
+  --bg:#f2f5ff; --bg2:#e6ebff; --bg3:#d8e0ff;
+  --card:#ffffff; --border:#c4cdf0; --border2:#99aadd;
+  --text:#0a0e28; --text2:#3a4870; --text3:#5060a0;
+  --blue:#5b8df8; --blue2:#2254d4;
+  --purple:#7c3aed; --green:#059669; --yellow:#d97706;
+  --red:#dc2626; --orange:#ea580c; --teal:#0d9488;
+  --ACCENT:#7c3aed;
+  --glow:rgba(124,58,237,0.18);
+  --sh1:0 1px 4px rgba(26,79,214,.08);
+  --sh2:0 4px 20px rgba(26,79,214,.11);
+  --sh3:0 8px 40px rgba(26,79,214,.16);
+}
+.dark {
+  --bg:#0a0d1a; --bg2:#0f1326; --bg3:#151c32;
+  --card:#1a2240; --border:#243060; --border2:#344080;
+  --text:#eef0ff; --text2:#8a9acc; --text3:#6878b0;
+  --blue:#5b8df8; --blue2:#90b8ff;
+  --purple:#b388ff; --green:#2dd4a0; --yellow:#f5c842;
+  --red:#f56565; --orange:#fd9644; --teal:#20c9a6;
+  --ACCENT:#b388ff;
+  --glow:rgba(179,136,255,0.28);
+  --sh1:0 1px 4px rgba(0,0,0,.3);
+  --sh2:0 4px 20px rgba(0,0,0,.38);
+  --sh3:0 8px 40px rgba(0,0,0,.52);
+}
+
+/* ── RESET ── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html,body{
+  width:100%;height:100%;overflow:hidden;
+  font-family:'Space Grotesk',system-ui,sans-serif;
+  background:var(--bg);color:var(--text);
+  -webkit-font-smoothing:antialiased;
+}
+
+/* ── APP GRID — 5 zones ── */
+#app{
+  display:grid;
+  grid-template-rows:auto auto auto 1fr auto;
+  height:100dvh;overflow:hidden;
+}
+
+/* ══════════════════════════════════
+   ZONE 1 — HEADER
+══════════════════════════════════ */
+#hdr{
+  flex-shrink:0;height:44px;
+  background:var(--bg2);border-bottom:1px solid var(--border);
+  padding:0 14px;display:flex;align-items:center;gap:8px;
+}
+.hbadge{
+  width:32px;height:32px;border-radius:9px;
+  background:linear-gradient(135deg,var(--ACCENT),#2254d4);
+  display:flex;align-items:center;justify-content:center;
+  font-size:17px;flex-shrink:0;box-shadow:0 2px 8px var(--glow);
+}
+.ht{font-size:clamp(12px,1.8vw,17px);font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.hsub{font-size:clamp(10px,1.2vw,13px);color:var(--text3);font-weight:500;display:none;white-space:nowrap;}
+.hml{margin-left:auto;display:flex;gap:6px;align-items:center;}
+.hbtn{
+  padding:4px 10px;border-radius:7px;border:1px solid var(--border2);
+  background:var(--bg3);color:var(--text2);font-size:clamp(10px,1.2vw,12px);font-weight:700;
+  cursor:pointer;transition:.15s;font-family:inherit;white-space:nowrap;
+}
+.hbtn:hover{background:var(--ACCENT);color:#fff;border-color:var(--ACCENT);}
+.tb{
+  width:30px;height:30px;border-radius:7px;border:1px solid var(--border2);
+  background:var(--bg3);cursor:pointer;font-size:14px;
+  display:flex;align-items:center;justify-content:center;transition:.15s;
+}
+.tb:hover{background:var(--ACCENT);border-color:var(--ACCENT);}
+
+/* ══════════════════════════════════
+   ZONE 2 — STEP BAR
+══════════════════════════════════ */
+#sb{
+  background:var(--bg2);border-bottom:1px solid var(--border);
+  padding:0 14px;display:flex;align-items:center;
+  overflow-x:auto;scrollbar-width:none;flex-shrink:0;height:36px;
+}
+#sb::-webkit-scrollbar{display:none;}
+.sn{
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;position:relative;flex-shrink:0;padding:0 6px;
+}
+.sn:first-child{padding-left:0;}
+.sn:not(:first-child)::before{
+  content:'';position:absolute;right:100%;top:50%;transform:translateY(-50%);
+  width:12px;height:2px;background:var(--border2);transition:.3s;
+}
+.sn.done::before,.sn.active::before{background:var(--ACCENT);}
+.sc2{
+  width:26px;height:26px;border-radius:50%;
+  border:2px solid var(--border2);background:var(--bg);
+  display:flex;align-items:center;justify-content:center;
+  font-size:clamp(9px,1vw,11px);font-weight:800;color:var(--text3);
+  transition:.2s;position:relative;z-index:1;
+}
+.sn.active .sc2{background:var(--ACCENT);border-color:var(--ACCENT);color:#fff;box-shadow:0 0 10px var(--glow);}
+.sn.done .sc2{background:var(--green);border-color:var(--green);color:#fff;}
+.sl{display:none;font-size:clamp(9px,.9vw,10px);color:var(--text3);padding-left:4px;white-space:nowrap;}
+@media(min-width:580px){.sl{display:block;}}
+
+/* ══════════════════════════════════
+   ZONE 3 — NARRATION
+══════════════════════════════════ */
+#narr{
+  background:var(--card);border-bottom:1px solid var(--border);
+  padding:5px 14px;display:flex;align-items:flex-start;
+  gap:10px;flex-shrink:0;min-height:52px;
+}
+.ni{font-size:clamp(18px,2.5vw,24px);flex-shrink:0;margin-top:2px;line-height:1;}
+.nctr{flex:1;min-width:0;}
+.nstep{
+  font-size:clamp(8px,.9vw,10px);font-weight:700;color:var(--ACCENT);
+  letter-spacing:.08em;text-transform:uppercase;margin-bottom:1px;
+}
+.nw{font-size:clamp(12px,1.6vw,15px);font-weight:800;color:var(--text);line-height:1.3;}
+.ny{font-size:clamp(10px,1.3vw,13px);color:var(--text2);line-height:1.5;}
+/* tip strip inside narr */
+#ntip-strip{
+  display:flex;align-items:center;gap:7px;flex-shrink:0;
+  background:var(--bg3);border:1px solid var(--border2);
+  border-radius:8px;padding:5px 10px;max-width:280px;
+}
+@media(max-width:600px){#ntip-strip{display:none;}}
+.ntip-icon{font-size:16px;flex-shrink:0;}
+.ntip-text{font-size:clamp(9px,1vw,11px);font-weight:600;color:var(--text2);line-height:1.4;}
+
+/* ══════════════════════════════════
+   ZONE 4 — MAIN (canvas + side panel)
+══════════════════════════════════ */
+#main{overflow:hidden;position:relative;min-height:0;min-width:0;display:flex;}
+
+/* Canvas area */
+#ca{flex:1;min-width:0;position:relative;overflow:hidden;background:var(--bg);}
+#ca canvas{position:absolute;top:0;left:0;}
+
+/* Side panel */
+#side{
+  width:230px;flex-shrink:0;background:var(--card);
+  border-left:1px solid var(--border);
+  display:flex;flex-direction:column;overflow:hidden;
+}
+#side-scroll{flex:1;overflow-y:auto;padding:10px;scrollbar-width:thin;}
+#side-scroll::-webkit-scrollbar{width:3px;}
+#side-scroll::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
+
+/* Panel card */
+.panel{
+  background:var(--bg2);border:1px solid var(--border);
+  border-radius:12px;padding:10px 12px;margin-bottom:8px;
+}
+.pt{
+  font-size:clamp(9px,1vw,10px);font-weight:800;
+  letter-spacing:.06em;text-transform:uppercase;
+  color:var(--text2);margin-bottom:7px;
+}
+.stat-row{display:flex;align-items:center;gap:7px;margin-bottom:5px;}
+.si{font-size:16px;flex-shrink:0;}
+.slb{font-size:clamp(10px,1.1vw,12px);color:var(--text2);flex:1;}
+.sv{
+  font-size:clamp(11px,1.2vw,13px);font-weight:800;
+  font-family:'Fira Code',monospace;
+}
+.sv.good{color:var(--green);}
+.sv.bad{color:var(--red);}
+.sv.warn{color:var(--yellow);}
+.sv.blue{color:var(--blue);}
+
+/* Metric card */
+.mc{
+  background:var(--bg3);border:1px solid var(--border);
+  border-radius:9px;padding:7px 9px;text-align:center;margin-bottom:6px;
+}
+.mv2{
+  font-size:clamp(16px,2.4vw,22px);font-weight:800;line-height:1;
+  font-family:'Fira Code',monospace;color:var(--ACCENT);
+}
+.ml2{font-size:clamp(8px,.9vw,10px);color:var(--text2);margin-top:2px;font-weight:600;}
+
+/* Progress bar */
+.progbar{height:5px;background:var(--bg3);border-radius:3px;overflow:hidden;}
+.progfill{
+  height:100%;background:linear-gradient(90deg,var(--ACCENT),var(--blue));
+  border-radius:3px;transition:width .35s ease;
+}
+
+/* Info box */
+.ibox{
+  background:var(--bg3);border-left:3px solid var(--ACCENT);
+  border-radius:0 8px 8px 0;padding:8px 10px;
+  font-size:clamp(10px,1.1vw,12px);color:var(--text2);
+  line-height:1.55;font-weight:500;
+}
+.ibox b{color:var(--text);font-weight:700;}
+
+/* Range row */
+.rr{display:flex;align-items:center;gap:6px;margin-bottom:6px;}
+.rr label{font-size:clamp(9px,1vw,11px);color:var(--text2);min-width:60px;font-weight:600;flex-shrink:0;}
+.rr input[type=range]{flex:1;min-width:0;accent-color:var(--ACCENT);cursor:pointer;}
+.rv2{
+  font-family:'Fira Code',monospace;font-size:clamp(10px,1.1vw,12px);font-weight:700;
+  color:var(--ACCENT);min-width:36px;text-align:right;
+  background:var(--bg2);border:1px solid var(--border);
+  border-radius:4px;padding:1px 5px;
+}
+
+/* Side panel */
+#side{
+  width:230px;flex-shrink:0;background:var(--card);
+  border-left:1px solid var(--border);
+  display:flex;flex-direction:column;overflow:hidden;
+  transition:transform .25s ease;
+}
+#side-scroll{flex:1;overflow-y:auto;padding:10px;scrollbar-width:thin;}
+#side-scroll::-webkit-scrollbar{width:3px;}
+#side-scroll::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
+
+/* Loss chart */
+#lc-wrap{height:64px;background:var(--bg);border-radius:7px;overflow:hidden;margin-top:4px;}
+
+/* ══════════════════════════════════
+   ZONE 5 — CONTROL BAR
+══════════════════════════════════ */
+#ctrl{
+  background:var(--bg2);border-top:1px solid var(--border);
+  padding:6px 10px;display:flex;align-items:center;
+  gap:5px;flex-shrink:0;flex-wrap:wrap;overflow:hidden;min-height:44px;
+}
+.btn{
+  padding:5px 10px;border-radius:8px;border:none;cursor:pointer;
+  font-family:inherit;font-size:clamp(10px,1.3vw,13px);font-weight:700;
+  transition:.15s;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;
+  flex-shrink:0;
+}
+.btn:active{transform:scale(.95);}
+.b-r{background:rgba(220,38,38,.1);color:var(--red);border:1px solid var(--red);}
+.b-r:hover{background:var(--red);color:#fff;}
+.b-p{background:var(--bg3);color:var(--text);border:1px solid var(--border2);}
+.b-p:hover{background:var(--border2);}
+.b-p:disabled{opacity:.35;cursor:not-allowed;}
+.b-n{background:var(--ACCENT);color:#fff;font-weight:800;}
+.b-n:hover{opacity:.85;}
+.b-g{background:var(--green);color:#fff;}
+.b-g:hover{opacity:.85;}
+.rrow{margin-left:auto;display:flex;align-items:center;gap:5px;flex-shrink:0;}
+.rrow label{font-size:clamp(9px,1vw,11px);color:var(--text2);font-weight:600;white-space:nowrap;}
+.rrow input[type=range]{width:60px;accent-color:var(--ACCENT);cursor:pointer;}
+.rv{font-family:'Fira Code',monospace;font-size:clamp(10px,1.1vw,12px);font-weight:700;color:var(--ACCENT);min-width:22px;}
+/* Hide speed on very small screens — it's also in the side panel */
+@media(max-width:520px){
+  .rrow{display:none;}
+  .btn{font-size:10px;padding:5px 8px;}
+}
+@media(max-width:380px){
+  #ctrl{padding:4px 6px;gap:3px;}
+  .btn{font-size:9px;padding:4px 6px;}
+}
+
+/* ══════════════════════════════════
+   INTRO — fills canvas area, ctrl always above
+══════════════════════════════════ */
+#intro{
+  position:absolute;inset:0;z-index:80;
+  background:var(--card);overflow-y:auto;
+  display:flex;flex-direction:column;
+}
+#intro.off{display:none;}
+.ih{
+  background:linear-gradient(135deg,#0d47a1,#1976d2 55%,#42a5f5);
+  padding:12px 16px;display:flex;align-items:center;gap:12px;flex-shrink:0;
+}
+.ih-icon{font-size:clamp(24px,4vw,40px);line-height:1;flex-shrink:0;}
+.ih-title{font-size:clamp(13px,2.2vw,20px);font-weight:900;color:#fff;margin-bottom:2px;}
+.ih-sub{font-size:clamp(9px,1.2vw,13px);color:rgba(255,255,255,.82);line-height:1.5;}
+.ib{padding:10px 14px;max-width:680px;align-self:center;width:100%;display:flex;flex-direction:column;gap:8px;}
+
+.name-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
+.name-pill{border-radius:10px;padding:8px 12px;flex:1;min-width:100px;text-align:center;}
+.np-word{font-size:clamp(12px,2vw,17px);font-weight:900;letter-spacing:.5px;margin-bottom:2px;}
+.np-eq{font-size:clamp(9px,1vw,11px);font-weight:700;opacity:.7;margin-bottom:2px;}
+.np-plain{font-size:clamp(10px,1.3vw,13px);font-weight:800;line-height:1.3;}
+.name-plus{font-size:clamp(16px,2.5vw,24px);font-weight:900;color:var(--text3);flex-shrink:0;}
+.name-result{
+  background:linear-gradient(135deg,#1976d2,#42a5f5);
+  border-radius:10px;padding:8px 12px;text-align:center;color:#fff;
+}
+.nr-label{font-size:clamp(8px,.9vw,10px);font-weight:800;opacity:.8;letter-spacing:.08em;text-transform:uppercase;margin-bottom:2px;}
+.nr-text{font-size:clamp(11px,1.5vw,14px);font-weight:900;line-height:1.3;}
+
+.flow-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border:1px solid var(--border);border-radius:12px;overflow:hidden;}
+@media(max-width:500px){.flow-strip{grid-template-columns:1fr 1fr;}}
+.fs{padding:9px 6px;text-align:center;background:var(--card);position:relative;}
+.fs+.fs{border-left:1px solid var(--border);}
+.fs-top{height:3px;position:absolute;top:0;left:0;right:0;}
+.fs-icon{font-size:clamp(16px,3vw,24px);margin-bottom:3px;}
+.fs-num{font-size:clamp(8px,.9vw,9px);font-weight:800;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px;}
+.fs-label{font-size:clamp(9px,1.2vw,12px);font-weight:800;color:var(--text);margin-bottom:1px;}
+.fs-hint{font-size:clamp(8px,1vw,10px);color:var(--text2);line-height:1.3;}
+
+.map-table{border-radius:10px;overflow:hidden;border:1px solid var(--border);}
+.mt-head{display:grid;grid-template-columns:1fr 1fr;background:var(--bg2);padding:6px 10px;font-size:clamp(8px,.9vw,10px);font-weight:800;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;}
+.mt-row{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--border);}
+.mt-see{padding:7px 10px;display:flex;align-items:center;gap:6px;font-size:clamp(10px,1.2vw,12px);font-weight:700;color:var(--text);background:var(--card);}
+.mt-see-icon{font-size:15px;flex-shrink:0;}
+.mt-is{padding:7px 10px;font-size:clamp(9px,1.1vw,11px);color:var(--text2);line-height:1.4;background:var(--bg2);border-left:1px solid var(--border);}
+.mt-is b{color:var(--ACCENT);font-weight:800;}
+
+.start-hint{
+  text-align:center;font-size:clamp(10px,1.2vw,13px);
+  color:var(--text2);padding:10px 14px;
+  background:var(--bg3);border:1px solid var(--border);
+  border-radius:10px;line-height:1.6;
+}
+.start-hint b{color:var(--ACCENT);}
+
+/* Hide heavy sections on very small screens to keep intro short */
+@media(max-width:480px){
+  .flow-strip{display:none;}
+  .map-table{display:none;}
+  .name-plus{display:none;}
+  .name-result{flex:1;min-width:100%;}
+  .ib{padding:8px 10px;gap:6px;}
+  .ih{padding:10px 12px;}
+}
+/* Ensure intro never covers the ctrl bar — it sits inside #ca which is inside the grid */
+#ca{position:relative;overflow:hidden;}
+
+/* ══════════════════════════════════
+   MOBILE SIDE DRAWER
+══════════════════════════════════ */
+#drawer-overlay{
+  position:fixed;inset:0;z-index:150;
+  background:rgba(5,8,20,.5);display:none;
+}
+#drawer-overlay.on{display:block;}
+#mobile-drawer{
+  position:fixed;bottom:0;left:0;right:0;z-index:160;
+  background:var(--card);border-top:2px solid var(--border2);
+  border-radius:16px 16px 0 0;
+  padding:14px 16px 24px;
+  transform:translateY(100%);transition:transform .28s ease;
+  max-height:70vh;overflow-y:auto;
+}
+#mobile-drawer.open{transform:translateY(0);}
+.drawer-handle{width:36px;height:4px;background:var(--border2);border-radius:2px;margin:0 auto 12px;}
+.drawer-title{font-size:clamp(11px,1.4vw,13px);font-weight:800;color:var(--text);margin-bottom:10px;display:flex;align-items:center;gap:6px;}
+/* Show drawer btn only on mobile, hide desktop side panel */
+#drawer-btn{display:none;}
+@media(max-width:700px){
+  #drawer-btn{display:inline-flex;}
+  #side{display:none;}
+}
+
+/* ══════════════════════════════════
+   CHALLENGE OVERLAY
+══════════════════════════════════ */
+.dlg-ov{
+  position:fixed;inset:0;background:rgba(5,8,20,.6);z-index:999;
+  display:none;align-items:center;justify-content:center;padding:14px;
+}
+.dlg-ov.on{display:flex;}
+.dlg-box{
+  background:var(--card);border:1px solid var(--border2);
+  border-radius:14px;padding:18px;max-width:440px;width:100%;
+  box-shadow:0 16px 50px rgba(0,0,0,.22);
+  max-height:88vh;overflow-y:auto;
+  animation:dBox .2s ease;
+}
+.dlg-ttl{font-size:clamp(13px,1.8vw,16px);font-weight:800;margin-bottom:5px;color:var(--text);}
+.dlg-body{font-size:clamp(11px,1.3vw,13px);color:var(--text2);line-height:1.65;margin-bottom:12px;}
+.dlg-opts{display:flex;flex-direction:column;gap:6px;margin-bottom:10px;}
+.dlg-opt{
+  padding:8px 12px;border-radius:8px;border:1.5px solid var(--border2);
+  background:var(--bg2);cursor:pointer;font-size:clamp(11px,1.3vw,13px);
+  text-align:left;width:100%;font-family:inherit;color:var(--text);transition:.15s;font-weight:600;
+}
+.dlg-opt:hover{border-color:var(--ACCENT);color:var(--ACCENT);}
+.dlg-opt.correct{border-color:var(--green);background:rgba(5,150,105,.09);color:var(--green);}
+.dlg-opt.wrong{border-color:var(--red);background:rgba(220,38,38,.07);color:var(--red);}
+.dlg-fb{padding:7px 11px;border-radius:7px;font-size:clamp(10px,1.1vw,11px);display:none;line-height:1.55;font-weight:600;margin-bottom:10px;}
+.dlg-fb.ok{display:block;background:rgba(5,150,105,.09);border:1px solid var(--green);color:var(--green);}
+.dlg-fb.err{display:block;background:rgba(220,38,38,.07);border:1px solid var(--red);color:var(--red);}
+.dlg-btns{display:flex;gap:7px;flex-wrap:wrap;}
+.dbtn{padding:7px 16px;border-radius:8px;border:none;cursor:pointer;font-family:inherit;font-size:clamp(11px,1.3vw,13px);font-weight:700;transition:.15s;}
+.dbtn.pri{background:var(--ACCENT);color:#fff;}
+.dbtn.pri:hover{opacity:.85;}
+.dbtn.sec{background:var(--bg3);color:var(--text);border:1px solid var(--border2);}
+.dbtn.sec:hover{background:var(--border2);}
+
+/* ══════════════════════════════════
+   SUMMARY OVERLAY
+══════════════════════════════════ */
+#summ{
+  position:absolute;inset:0;z-index:65;
+  background:var(--bg);display:none;flex-direction:column;
+  align-items:center;padding:16px;overflow-y:auto;
+}
+#summ.on{display:flex;}
+.summ-trophy{font-size:clamp(40px,8vw,60px);margin-bottom:5px;}
+.sum-h{font-size:clamp(16px,2.5vw,22px);font-weight:900;color:var(--ACCENT);margin-bottom:4px;}
+.sum-sub{font-size:clamp(10px,1.2vw,13px);color:var(--text2);margin-bottom:14px;text-align:center;}
+.summ-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:9px;width:100%;max-width:580px;margin-bottom:14px;}
+.sum-card{background:var(--card);border:1px solid var(--border);border-radius:11px;padding:11px;}
+.sum-check{display:flex;align-items:flex-start;gap:9px;padding:7px 0;border-bottom:1px solid var(--border);}
+.sum-check:last-child{border-bottom:none;}
+.sum-dot{width:18px;height:18px;border-radius:50%;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex-shrink:0;margin-top:1px;}
+.sum-txt{font-size:clamp(10px,1.2vw,12px);color:var(--text);font-weight:500;line-height:1.5;}
+
+/* ══════════════════════════════════
+   TOOLTIP
+══════════════════════════════════ */
+#ntip{
+  position:fixed;background:var(--card);border:1px solid var(--border2);
+  border-radius:9px;padding:8px 12px;
+  font-size:clamp(10px,1.2vw,12px);pointer-events:none;z-index:900;
+  box-shadow:0 4px 16px rgba(0,0,0,.15);min-width:140px;display:none;
+  animation:popIn .15s ease;color:var(--text);
+}
+
+/* ══════════════════════════════════
+   KEYFRAMES
+══════════════════════════════════ */
+@keyframes fadeUp{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@keyframes dBox{from{transform:scale(.94);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes popIn{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes pulseRing{0%,100%{box-shadow:0 0 0 2px var(--glow)}50%{box-shadow:0 0 0 7px var(--glow)}}
+
+/* ══════════════════════════════════
+   RESPONSIVE
+══════════════════════════════════ */
+@media(min-width:900px){
+  #hdr{height:52px;padding:0 22px;}
+  .ht{font-size:clamp(13px,1.8vw,17px);}
+  .hsub{display:block;}
+  #sb{height:40px;padding:0 22px;}
+  .sc2{width:30px;height:30px;}
+  #narr{min-height:58px;padding:6px 22px;}
+  #ctrl{padding:9px 22px;gap:10px;}
+  .btn{font-size:clamp(12px,1.4vw,14px);padding:8px 14px;}
+}
+@media(max-width:720px){
+  .hbtn{padding:3px 7px;font-size:10px;}
+  .ny{font-size:10px;}
+}
+@media(max-width:380px){
+  .ht{font-size:11px;}
+  .hbtn{display:none;}
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- ── HEADER ── -->
+<div id="hdr">
+  <div class="hbadge">⛰️</div>
+  <div class="ht">The Mountain Hiker</div>
+  <div class="hsub">— Gradient Descent</div>
+  <div class="hml">
+    <button class="hbtn" onclick="openChal()">🎯 Quiz</button>
+    <button class="tb" onclick="toggleTheme()" id="tbtn" title="Toggle theme">🌙</button>
+  </div>
+</div>
+
+<!-- ── STEP BAR ── -->
+<div id="sb"></div>
+
+<!-- ── NARRATION ── -->
+<div id="narr">
+  <div class="ni" id="nicon">🏔️</div>
+  <div class="nctr">
+    <div class="nstep" id="nstep">STEP 1 OF 8</div>
+    <div class="nw" id="ntitle">—</div>
+    <div class="ny" id="nsub">—</div>
+  </div>
+  <div id="ntip-strip">
+    <div class="ntip-icon" id="ntip-icon">👀</div>
+    <div class="ntip-text" id="ntip-text">Loading…</div>
+  </div>
+</div>
+
+<!-- ── MAIN ── -->
+<div id="main">
+
+  <!-- Canvas -->
+  <div id="ca">
+    <canvas id="cv-bg"></canvas>
+    <canvas id="cv-fx"></canvas>
+
+    <!-- INTRO -->
+    <div id="intro">
+      <div class="ih">
+        <div class="ih-icon">⛰️🧗</div>
+        <div>
+          <div class="ih-title">Gradient Descent</div>
+          <div class="ih-sub">The algorithm that trains every AI — ChatGPT, Netflix, face unlock. Watch it live, step by step.</div>
+        </div>
+      </div>
+      <div class="ib">
+        <div class="name-row">
+          <div class="name-pill" style="background:#e3f2fd;border:1.5px solid #1976d2;">
+            <div class="np-word" style="color:#0d47a1">GRADIENT</div>
+            <div class="np-eq" style="color:#1976d2">= slope / steepness</div>
+            <div class="np-plain" style="color:#1565c0">📐 Which way is the hill tilted?</div>
+          </div>
+          <div class="name-plus">+</div>
+          <div class="name-pill" style="background:#e8f5e9;border:1.5px solid #43a047;">
+            <div class="np-word" style="color:#1b5e20">DESCENT</div>
+            <div class="np-eq" style="color:#43a047">= going downhill</div>
+            <div class="np-plain" style="color:#2e7d32">⬇️ Always step downward</div>
+          </div>
+          <div class="name-result">
+            <div class="nr-label">Together =</div>
+            <div class="nr-text">Roll downhill to find the best answer 🏁</div>
+          </div>
+        </div>
+        <div class="flow-strip">
+          <div class="fs"><div class="fs-top" style="background:#dc2626"></div><div class="fs-icon">😵</div><div class="fs-num">Start</div><div class="fs-label">Wrong guess</div><div class="fs-hint">Ball is high on the hill.</div></div>
+          <div class="fs"><div class="fs-top" style="background:#d97706"></div><div class="fs-icon">📐</div><div class="fs-num">Measure</div><div class="fs-label">Feel the slope</div><div class="fs-hint">Which way is uphill?</div></div>
+          <div class="fs"><div class="fs-top" style="background:#2254d4"></div><div class="fs-icon">👟</div><div class="fs-num">Step</div><div class="fs-label">Walk downhill</div><div class="fs-hint">Step in opposite direction.</div></div>
+          <div class="fs"><div class="fs-top" style="background:#059669"></div><div class="fs-icon">🏁</div><div class="fs-num">Repeat → Done</div><div class="fs-label">Reach the valley</div><div class="fs-hint">Valley = trained model!</div></div>
+        </div>
+        <div class="map-table">
+          <div class="mt-head"><div>What you see</div><div style="padding-left:8px">What it means</div></div>
+          <div class="mt-row"><div class="mt-see"><span class="mt-see-icon">⛰️</span>Mountain shape</div><div class="mt-is">All possible guesses. <b>Height = how wrong.</b></div></div>
+          <div class="mt-row"><div class="mt-see"><span class="mt-see-icon">🧗</span>The hiker</div><div class="mt-is">The model's <b>current guess</b>.</div></div>
+          <div class="mt-row"><div class="mt-see"><span class="mt-see-icon">🔶</span>Orange arrow</div><div class="mt-is">The <b>gradient</b> — pointing uphill. Step the other way.</div></div>
+          <div class="mt-row"><div class="mt-see"><span class="mt-see-icon">⚡</span>Step size slider</div><div class="mt-is"><b>Learning rate</b> — too big = overshoot.</div></div>
+          <div class="mt-row"><div class="mt-see"><span class="mt-see-icon">🏁</span>Valley bottom</div><div class="mt-is"><b>Training complete.</b> Best model.</div></div>
+        </div>
+        <div class="start-hint">8 guided steps · no maths · click mountain to move hiker · press <b>▶ Start</b> below ↓</div>
+      </div>
+    </div>
+
+    <!-- SUMMARY -->
+    <div id="summ">
+      <div class="summ-trophy">🏆</div>
+      <div class="sum-h">You understand Gradient Descent!</div>
+      <div class="sum-sub">Here's everything you learned — in everyday language.</div>
+      <div id="summ-list" style="max-width:500px;width:100%;margin-bottom:14px;"></div>
+      <button class="btn b-n" onclick="fullReset()">↺ Start Over</button>
+    </div>
+  </div>
+
+  <!-- SIDE PANEL -->
+  <div id="side">
+    <div id="side-scroll">
+
+      <div class="panel">
+        <div class="pt">🧑 Hiker Status</div>
+        <div class="stat-row"><span class="si">📍</span><span class="slb">Position</span><span class="sv blue" id="s-pos">—</span></div>
+        <div class="stat-row"><span class="si">⛰️</span><span class="slb">Error level</span><span class="sv" id="s-err">—</span></div>
+        <div class="stat-row"><span class="si">📐</span><span class="slb">Slope</span><span class="sv" id="s-slope">—</span></div>
+        <div class="stat-row"><span class="si">👟</span><span class="slb">Steps taken</span><span class="sv blue" id="s-steps">0</span></div>
+        <div class="stat-row"><span class="si">🎯</span><span class="slb">At valley?</span><span class="sv" id="s-conv">Not yet</span></div>
+        <div style="margin-top:5px;">
+          <div style="display:flex;justify-content:space-between;font-size:clamp(9px,.9vw,10px);color:var(--text3);margin-bottom:2px;">
+            <span>Progress to valley</span><span id="s-pct">0%</span>
+          </div>
+          <div class="progbar"><div class="progfill" id="s-prog" style="width:0%"></div></div>
+        </div>
+      </div>
+
+      <div class="panel" style="border-left:3px solid var(--yellow);">
+        <div class="pt">💡 What's happening</div>
+        <div class="ibox" id="analogy-text">The hiker is on the mountain. Press Take a Step to begin!</div>
+      </div>
+
+      <div class="panel">
+        <div class="pt">⚙️ Adjust the Hike</div>
+        <div class="rr">
+          <label>Step size</label>
+          <input type="range" id="sl-lr" min="1" max="80" value="8" oninput="setLR(+this.value)"/>
+          <span class="rv2" id="v-lr">0.08</span>
+        </div>
+        <div style="font-size:clamp(9px,.9vw,10px);color:var(--text3);margin-bottom:7px;" id="lrs-display">✓ Good step size</div>
+        <div class="rr">
+          <label>Start point</label>
+          <input type="range" id="sl-st" min="-240" max="270" value="-180" oninput="setST(+this.value)"/>
+          <span class="rv2" id="v-st">Left</span>
+        </div>
+        <div class="rr">
+          <label>Speed</label>
+          <input type="range" min="1" max="100" value="50" oninput="setSpeed(+this.value);document.getElementById('rv-spd').textContent=(+this.value/50).toFixed(1)+'×'"/>
+          <span class="rv2" id="rv-spd2">1.0×</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="pt">📉 Error over time</div>
+        <div id="lc-wrap"><canvas id="lc"></canvas></div>
+        <div style="display:flex;justify-content:space-between;margin-top:2px;">
+          <span style="font-size:clamp(8px,.8vw,9px);color:var(--text3)">← start</span>
+          <span style="font-size:clamp(8px,.8vw,9px);color:var(--text3)">now →</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="pt">🗣️ In plain English</div>
+        <div class="ibox" id="plain-explain"><b>Step rule:</b> New pos = old pos − (step × slope)</div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ── CTRL BAR ── -->
+<div id="ctrl">
+  <button class="btn b-p" onclick="prevStep()" id="prevBtn" disabled style="display:none">← Back</button>
+  <button class="btn b-n" onclick="ctrlNext()" id="nextBtn" style="font-size:clamp(12px,1.5vw,15px);padding:8px 22px;">▶ Start</button>
+  <button class="btn b-g" id="btn-step" onclick="doStep()" style="display:none">👟 Take a Step</button>
+  <button class="btn b-g" id="btn-run" onclick="runToValley()" style="display:none">⏩ Hike to Valley</button>
+  <button class="btn b-r" onclick="fullReset()" id="resetBtn" style="display:none">↺ Reset</button>
+  <button class="btn b-p" id="drawer-btn" onclick="toggleDrawer()">⚙️ Controls</button>
+  <div class="rrow" id="spd-row" style="display:none">
+    <label>Speed</label>
+    <input type="range" min="1" max="100" value="50" oninput="setSpeed(+this.value)"/>
+    <span class="rv" id="rv-spd">1×</span>
+  </div>
+</div>
+
+<!-- ── MOBILE DRAWER ── -->
+<div id="drawer-overlay" onclick="closeDrawer()"></div>
+<div id="mobile-drawer">
+  <div class="drawer-handle"></div>
+  <div class="drawer-title">⚙️ Simulation Controls</div>
+
+  <div class="panel" style="margin-bottom:10px;">
+    <div class="pt">📊 Hiker Status</div>
+    <div class="stat-row"><span class="si">⛰️</span><span class="slb">Error level</span><span class="sv" id="m-err">—</span></div>
+    <div class="stat-row"><span class="si">👟</span><span class="slb">Steps taken</span><span class="sv blue" id="m-steps">0</span></div>
+    <div class="stat-row"><span class="si">🎯</span><span class="slb">At best dip?</span><span class="sv" id="m-conv">Not yet</span></div>
+    <div style="margin-top:5px;">
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text3);margin-bottom:2px;">
+        <span>Progress</span><span id="m-pct">0%</span>
+      </div>
+      <div class="progbar"><div class="progfill" id="m-prog" style="width:0%"></div></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="pt">⚙️ Adjust</div>
+    <div class="rr">
+      <label>Step size</label>
+      <input type="range" id="m-sl-lr" min="1" max="80" value="8" oninput="setLR(+this.value);document.getElementById('sl-lr').value=this.value"/>
+      <span class="rv2" id="m-v-lr">0.08</span>
+    </div>
+    <div style="font-size:11px;color:var(--text3);margin-bottom:8px;" id="m-lrs">✓ Good step size</div>
+    <div class="rr">
+      <label>Start point</label>
+      <input type="range" id="m-sl-st" min="-240" max="270" value="-180" oninput="setST(+this.value);document.getElementById('sl-st').value=this.value"/>
+      <span class="rv2" id="m-v-st">Left</span>
+    </div>
+    <div class="rr">
+      <label>Speed</label>
+      <input type="range" min="1" max="100" value="50" oninput="setSpeed(+this.value)"/>
+      <span class="rv2">1×</span>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top:8px;">
+    <div class="pt">📉 Error over time</div>
+    <div style="height:56px;background:var(--bg);border-radius:7px;overflow:hidden;margin-top:4px;"><canvas id="m-lc"></canvas></div>
+  </div>
+
+  <div style="padding:4px 0 2px;display:flex;gap:8px;">
+    <button class="btn b-n" style="flex:1" onclick="closeDrawer()">Done ✓</button>
+  </div>
+</div>
+
+</div><!-- #app -->
+
+<!-- Challenge overlay -->
+<div class="dlg-ov" id="chal-ov">
+  <div class="dlg-box">
+    <div class="dlg-ttl">🎯 Quick Quiz</div>
+    <div class="dlg-body" id="cq"></div>
+    <div class="dlg-opts" id="co"></div>
+    <div class="dlg-fb" id="cf"></div>
+    <div class="dlg-btns">
+      <button class="dbtn pri" onclick="closeChal()">Continue →</button>
+    </div>
+  </div>
+</div>
+
+<!-- Global tooltip -->
+<div id="ntip"></div>
+
+<script>
+/* ═══════════════════════════════════════════
+   LOSS FUNCTION — two valleys
+   Local min ≈ -0.90  Global min ≈ 2.53
+═══════════════════════════════════════════ */
+const _SC=0.6405, _OF=1.4009;
+const J  = t => (0.25*t**4 - 0.6*t**3 - t**2 + 0.4*t + 2.8)*_SC + _OF;
+const dJ = t => (t**3 - 1.8*t**2 - 2*t + 0.4)*_SC;
+const XN=-1.9, XX=3.1, YN=-0.3, YX=5.5;
+
+/* ═══════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════ */
+const S = {
+  step:0, nS:8, theta:-1.8, st:-1.8, lr:0.08,
+  itr:0, maxItr:150, path:[], lhist:[],
+  conv:false, over:false,
+  W:400, H:300,
+  pulse:0, at:0, flash:0, prevTheta:null,
+  animating:false, running:false, rt:null,
+  bounceY:0, bounceDir:1,
+  stepInterval:450,
+  dpr:1
+};
+
+/* ═══════════════════════════════════════════
+   STEP DEFINITIONS
+═══════════════════════════════════════════ */
+const STEPS = [
+  { e:'🏔️', t:'This mountain = how many mistakes', sub:'Higher hiker = more wrong. Valley bottom = perfect model, zero mistakes.',
+    tip:{i:'👀',t:'Spot TWO valleys — small fake one (left ⚠️) and real deep one (right 🏁)'} },
+  { e:'🧗', t:'Hiker dropped in — totally lost!', sub:'Model starts with a random guess. Probably wrong. That is completely OK!',
+    tip:{i:'🎯',t:'Click anywhere on the mountain to drop hiker at a different starting spot'} },
+  { e:'🦶', t:'Feel the ground — which way slopes down?', sub:'Orange arrow = uphill. Hiker always walks the opposite direction!',
+    tip:{i:'🔶',t:'See the orange arrow? It points uphill. Hiker steps the other way.'} },
+  { e:'👟', t:'Press "Take a Step" — watch the hiker move!', sub:'Each step = model makes one small correction. See the Error % drop above the hiker. More steps = smarter model. Try pressing it 5 times!',
+    tip:{i:'✅',t:'Watch: every step the Error % above the hiker gets smaller — the model is learning!'} },
+  { e:'⚡', t:'Step size controls how far the hiker jumps', sub:'Drag the "Step size" slider RIGHT → hiker takes giant leaps and flies past the bottom! Drag LEFT → hiker moves tiny amounts, very slowly. Middle = perfect.',
+    tip:{i:'🎚️',t:'Try it! Drag Step Size slider all the way right, then press Take a Step — hiker jumps over the dip!'} },
+  { e:'🔁', t:'Press ⏩ "Hike to Valley" — watch it all happen!', sub:'The hiker repeats the same 2 things forever: ① feel the slope ② take a step downhill. Press Hike to Valley and watch the error chart on the right drop to zero!',
+    tip:{i:'📉',t:'Watch the error chart (right panel) — it falls like a waterfall as the hiker walks down!'} },
+  { e:'🏁', t:'Two dips — wrong one? Just restart from the other side!', sub:'① Drag "Start point" LEFT → press Hike to Valley → check the Error %. ② Press Reset → drag Start point RIGHT → Hike again. The right side always gives a LOWER final error. That is the better model!',
+    tip:{i:'🔄',t:'Landed in trap dip? Hit Reset → move Start point slider to the RIGHT → Hike again!'} },
+  { e:'🏆', t:'Done! The model has fully learned.', sub:'Hiker cannot go any lower. Model trained! Ready for real predictions.',
+    tip:{i:'🎉',t:'Hiker has flag 🏁, error chart is flat, steps stopped — training complete!'} },
+];
+
+/* ═══════════════════════════════════════════
+   CANVAS SETUP — devicePixelRatio aware
+═══════════════════════════════════════════ */
+let cvBg, cvFx, ctxBg, ctxFx, cvLc, ctxLc;
+
+function resizeCanvas() {
+  const wrap = document.getElementById('ca');
+  if(!wrap) return;
+  S.dpr = window.devicePixelRatio || 1;
+  const W = wrap.clientWidth, H = wrap.clientHeight;
+  S.W = W; S.H = H;
+
+  ['cv-bg','cv-fx'].forEach(id => {
+    const c = document.getElementById(id);
+    if(!c) return;
+    c.width  = W * S.dpr;
+    c.height = H * S.dpr;
+    c.style.width  = W + 'px';
+    c.style.height = H + 'px';
+    const ctx = c.getContext('2d');
+    ctx.scale(S.dpr, S.dpr);
+  });
+
+  cvBg = document.getElementById('cv-bg'); ctxBg = cvBg?.getContext('2d');
+  cvFx = document.getElementById('cv-fx'); ctxFx = cvFx?.getContext('2d');
+
+  // Loss chart canvas
+  cvLc = document.getElementById('lc');
+  const lcw = document.getElementById('lc-wrap');
+  if(cvLc && lcw) {
+    const lw = lcw.clientWidth - 2;
+    cvLc.width  = lw * S.dpr;
+    cvLc.height = 64 * S.dpr;
+    cvLc.style.width  = lw + 'px';
+    cvLc.style.height = '64px';
+    ctxLc = cvLc.getContext('2d');
+    ctxLc.scale(S.dpr, S.dpr);
+  }
+
+  drawScene();
+}
+
+window.addEventListener('resize', () => { resizeCanvas(); });
+
+/* ── Coordinate transforms ── */
+const TX = x => ((x-XN)/(XX-XN)) * (S.W*.82) + S.W*.09;
+const TY = y => {
+  const base = S.H*.87, usable = S.H*.70;
+  return Math.max(4, Math.min(S.H*.96, base - ((y-YN)/(YX-YN))*usable));
+};
+const FX = cx => (cx - S.W*.09) / (S.W*.82) * (XX-XN) + XN;
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+
+/* ═══════════════════════════════════════════
+   DRAW BACKGROUND SCENE
+═══════════════════════════════════════════ */
+function isDark() { return document.documentElement.classList.contains('dark'); }
+
+function drawScene() {
+  if(!ctxBg) return;
+  const c=ctxBg, W=S.W, H=S.H, dk=isDark();
+
+  // Save & reset transform (needed after resize re-scale)
+  c.save();
+  c.setTransform(S.dpr,0,0,S.dpr,0,0);
+
+  // Sky
+  const sky = c.createLinearGradient(0,0,0,H*.6);
+  sky.addColorStop(0, dk?'#1a237e':'#bbdefb');
+  sky.addColorStop(1, dk?'#283593':'#e3f2fd');
+  c.fillStyle=sky; c.fillRect(0,0,W,H);
+
+  // Sun
+  c.beginPath(); c.arc(W*.85,H*.12,clamp(W*.05,16,30),0,Math.PI*2);
+  c.fillStyle=dk?'#ffd54f44':'#fff9c4'; c.fill();
+  c.beginPath(); c.arc(W*.85,H*.12,clamp(W*.038,12,22),0,Math.PI*2);
+  c.fillStyle=dk?'#ffd54f':'#fdd835'; c.fill();
+
+  // Clouds
+  drawCloud(c,W*.2,H*.1,dk); drawCloud(c,W*.55,H*.07,dk);
+
+  // Mountain path
+  const N=300, pts=[];
+  for(let i=0;i<=N;i++){
+    const xi=XN+(XX-XN)*i/N;
+    pts.push([TX(xi), TY(J(xi))]);
+  }
+
+  // Shadow
+  c.beginPath();
+  pts.forEach(([px,py],i)=>i===0?c.moveTo(px+4,py+6):c.lineTo(px+4,py+6));
+  c.lineTo(TX(XX),H); c.lineTo(TX(XN),H); c.closePath();
+  c.fillStyle=dk?'rgba(0,0,0,.3)':'rgba(0,0,0,.07)'; c.fill();
+
+  // Mountain body
+  c.beginPath();
+  pts.forEach(([px,py],i)=>i===0?c.moveTo(px,py):c.lineTo(px,py));
+  c.lineTo(TX(XX),H); c.lineTo(TX(XN),H); c.closePath();
+  const mtn=c.createLinearGradient(0,TY(YX),0,H);
+  mtn.addColorStop(0, dk?'#546e7a':'#cfd8dc');
+  mtn.addColorStop(.3,dk?'#78909c':'#b0bec5');
+  mtn.addColorStop(.65,dk?'#558b2f':'#7cb342');
+  mtn.addColorStop(1, dk?'#33691e':'#558b2f');
+  c.fillStyle=mtn; c.fill();
+
+  // Outline
+  c.beginPath();
+  pts.forEach(([px,py],i)=>i===0?c.moveTo(px,py):c.lineTo(px,py));
+  c.strokeStyle=dk?'rgba(255,255,255,.15)':'rgba(0,0,0,.1)';
+  c.lineWidth=2; c.lineCap='round'; c.lineJoin='round'; c.stroke();
+
+  // Snow
+  drawSnow(c,pts,dk);
+
+  // Valley markers
+  // Valley markers (hide on step 6 — dedicated cards show this more clearly)
+  if(S.step!==6){
+    drawValleyMarker(c,-0.90,'⚠️','Trap!\nNot lowest', dk?'#ffd54f':'#e65100', dk);
+    drawValleyMarker(c, 2.53,'🏁','Best\nAnswer!',  dk?'#69f0ae':'#1b5e20', dk);
+  }
+
+  // Ground
+  const gy = TY(YN)+8;
+  c.fillStyle=dk?'#2e7d32':'#4caf50'; c.fillRect(0,gy,W,H-gy);
+  for(let gx=10;gx<W;gx+=18){
+    c.beginPath(); c.moveTo(gx,gy); c.lineTo(gx-4,gy-7); c.lineTo(gx+4,gy-7); c.closePath();
+    c.fillStyle=dk?'#388e3c':'#66bb6a'; c.fill();
+  }
+
+  // Height scale
+  drawHeightScale(c,W,H,dk);
+
+  // Valley shading — step 6+
+  if(S.step>=6){
+    shadeValley(c,-1.9,-0.3, dk?'rgba(255,183,77,.1)':'rgba(255,152,0,.1)', 'left', dk);
+    shadeValley(c, 1.0, 3.1, dk?'rgba(105,240,174,.1)':'rgba(76,175,80,.1)', 'right', dk);
+  }
+
+  c.restore();
+}
+
+function drawCloud(c,cx,cy,dk){
+  const col=dk?'rgba(255,255,255,.1)':'rgba(255,255,255,.85)';
+  c.fillStyle=col;
+  [[0,0,20],[17,4,15],[33,2,16],[-13,4,13]].forEach(([dx,dy,r])=>{
+    c.beginPath(); c.arc(cx+dx,cy+dy,r,0,Math.PI*2); c.fill();
+  });
+}
+
+function drawSnow(c,pts,dk){
+  let mx=0,my=999;
+  pts.forEach(([px,py])=>{if(px<TX(-0.3)&&py<my){my=py;mx=px;}});
+  if(my<10)return;
+  c.fillStyle=dk?'rgba(255,255,255,.65)':'rgba(255,255,255,.9)';
+  c.beginPath(); c.arc(mx,my,9,0,Math.PI*2); c.fill();
+}
+
+function drawValleyMarker(c,x,_icon,lbl,col,dk){
+  const px=TX(x), py=TY(J(x));
+  c.strokeStyle=col; c.lineWidth=2;
+  c.beginPath(); c.moveTo(px,py); c.lineTo(px,py-22); c.stroke();
+  c.fillStyle=col;
+  c.beginPath(); c.moveTo(px,py-22); c.lineTo(px+12,py-18); c.lineTo(px,py-13); c.closePath(); c.fill();
+  c.beginPath(); c.arc(px,py,4,0,Math.PI*2); c.fill();
+  const fs=clamp(S.W*.014,8,11);
+  c.font=`bold ${fs}px 'Space Grotesk',sans-serif`;
+  c.fillStyle=col; c.textAlign='center';
+  lbl.split('\n').forEach((l,i)=>c.fillText(l,px,py-26+i*11));
+}
+
+function shadeValley(c,x1,x2,col,side,dk){
+  c.fillStyle=col; c.beginPath();
+  let first=true;
+  for(let xi=x1;xi<=x2;xi+=.05){
+    const p=[TX(xi),TY(J(xi))];
+    first?(c.moveTo(...p),first=false):c.lineTo(...p);
+  }
+  c.lineTo(TX(x2),TY(YN)+8); c.lineTo(TX(x1),TY(YN)+8); c.closePath(); c.fill();
+  const midX=TX((x1+x2)/2), topY=TY(Math.max(J(x1),J(x2)))+14;
+  c.font=`bold ${clamp(S.W*.013,8,11)}px 'Space Grotesk',sans-serif`;
+  c.textAlign='center';
+  if(side==='left'){c.fillStyle=dk?'#ffd54f':'#e65100'; c.fillText('⚠ Trap! Not the lowest',midX,topY);}
+  else{c.fillStyle=dk?'#69f0ae':'#1b5e20'; c.fillText('✓ Best answer here!',midX,topY);}
+}
+
+function drawHeightScale(c,W,H,dk){
+  const x=TX(XN)-20; if(x<5)return;
+  const fs=clamp(W*.012,7,10);
+  c.font=`${fs}px 'Space Grotesk',sans-serif`;
+  c.fillStyle=dk?'rgba(255,255,255,.45)':'rgba(0,0,0,.38)';
+  c.textAlign='right';
+  [{v:4,t:'Peak'},{v:2,t:'Mid'},{v:0,t:'Valley'}].forEach(({v,t})=>{
+    const py=TY(v);
+    c.fillText(t,x,py+3);
+    c.strokeStyle=dk?'rgba(255,255,255,.08)':'rgba(0,0,0,.07)';
+    c.lineWidth=1; c.setLineDash([3,4]);
+    c.beginPath(); c.moveTo(TX(XN),py); c.lineTo(TX(XX),py); c.stroke();
+    c.setLineDash([]);
+  });
+}
+
+/* ═══════════════════════════════════════════
+   ANIMATION LOOP
+═══════════════════════════════════════════ */
+let rafId, lastT=0;
+function loop(t){
+  rafId = requestAnimationFrame(loop);
+  const dt = Math.min((t-lastT)/1000, .05); lastT=t;
+  S.pulse  += dt*2.5;
+  S.at     += dt*2.8;
+  S.flash   = Math.max(0, S.flash - dt*1.6);
+  S.bounceY += dt*4*S.bounceDir;
+  if(S.bounceY>3||S.bounceY<0) S.bounceDir*=-1;
+  drawFX();
+  updatePanel();
+  drawLossChart();
+}
+
+// Returns true if hiker converged at the shallow trap dip (left), not the best dip (right)
+function inTrapDip(){ return S.conv && S.theta < 0.5; }
+
+function drawFX(){
+  if(!ctxFx) return;
+  const c=ctxFx, W=S.W, H=S.H, dk=isDark();
+  c.save();
+  c.setTransform(S.dpr,0,0,S.dpr,0,0);
+  c.clearRect(0,0,W,H);
+
+  const th=S.theta, lv=J(th), gv=dJ(th);
+  const bx=TX(th), by=TY(lv);
+  const fs=clamp(W*.014,9,12);
+
+  // Trail
+  if(S.path.length>1){
+    c.strokeStyle=dk?'rgba(255,152,0,.6)':'rgba(230,81,0,.5)';
+    c.lineWidth=2.5; c.setLineDash([5,6]);
+    c.beginPath();
+    S.path.forEach((p,i)=>{const px=TX(p.x),py=TY(p.y);i===0?c.moveTo(px,py):c.lineTo(px,py);});
+    c.stroke(); c.setLineDash([]);
+    S.path.forEach((p,i)=>{
+      if(i===S.path.length-1)return;
+      const a=.15+.5*(i/S.path.length);
+      c.font=`${clamp(W*.018,10,14)}px serif`; c.textAlign='center';
+      c.globalAlpha=a; c.fillText('👣',TX(p.x),TY(p.y)+4); c.globalAlpha=1;
+    });
+  }
+
+  // Ghost during animation
+  if(S.animating&&S.prevTheta!==null){
+    const gbx=TX(S.prevTheta), gby=TY(J(S.prevTheta));
+    c.strokeStyle=dk?'rgba(255,255,255,.2)':'rgba(0,0,0,.18)';
+    c.lineWidth=2; c.setLineDash([4,3]);
+    c.beginPath(); c.moveTo(gbx,gby); c.lineTo(bx,by); c.stroke(); c.setLineDash([]);
+  }
+
+  // Gradient arrow (step 2+, hide when converged on step 6)
+  if(S.step>=2 && !(S.conv && S.step===6)){
+    const dir=Math.sign(gv), mag=Math.abs(gv);
+    const al=clamp(mag*20+26,26,80);
+    const ao=.65+.35*Math.abs(Math.sin(S.at*Math.PI));
+    const acol=dk?`rgba(255,160,0,${ao})`:`rgba(210,55,0,${ao})`;
+    drawArrow(c,bx,by,bx+dir*al,by,acol,5,13);
+    // Label
+    const atxt=dir>0?'Uphill → (go left!)':'← Uphill (go right!)';
+    c.font=`bold ${clamp(fs,9,11)}px 'Space Grotesk',sans-serif`;
+    const atx=bx+dir*(al+8);
+    const atw=c.measureText(atxt).width+12;
+    roundRect2(c,atx-(dir<0?atw:0),by-13,atw,17,5);
+    c.fillStyle=dk?'rgba(50,15,0,.88)':'rgba(255,243,224,.95)'; c.fill();
+    c.strokeStyle=dk?'#ff8f00':'#bf360c'; c.lineWidth=1.5; c.stroke();
+    c.fillStyle=dk?'#ffa000':'#bf360c'; c.textAlign=dir>0?'left':'right';
+    c.fillText(atxt,atx+(dir>0?6:-6),by);
+  }
+
+  // Next step preview (step 3+, hide when converged)
+  if(S.step>=3 && !S.conv){
+    const nxt=clamp(th-S.lr*gv,XN+.05,XX-.05);
+    if(Math.abs(nxt-th)>.01){
+      const nx2=TX(nxt), ny2=TY(J(nxt));
+      c.strokeStyle=dk?'rgba(91,141,248,.85)':'rgba(21,101,192,.8)';
+      c.lineWidth=2.5; c.setLineDash([6,4]);
+      c.beginPath(); c.moveTo(bx,by); c.lineTo(nx2,ny2); c.stroke(); c.setLineDash([]);
+      drawArrow(c,bx+(nx2-bx)*.7,by+(ny2-by)*.7,nx2,ny2,
+        dk?'rgba(91,141,248,.85)':'rgba(21,101,192,.8)',2.5,8);
+      c.beginPath(); c.arc(nx2,ny2,7,0,Math.PI*2);
+      c.strokeStyle=dk?'rgba(91,141,248,.55)':'rgba(21,101,192,.45)';
+      c.lineWidth=2; c.setLineDash([3,3]); c.stroke(); c.setLineDash([]);
+      c.font=`bold ${clamp(fs-1,8,10)}px 'Space Grotesk',sans-serif`;
+      c.fillStyle=dk?'#90caf9':'#1565c0'; c.textAlign='center';
+      c.fillText('next step',nx2, ny2>by?ny2+15:ny2-9);
+    }
+  }
+
+  // Flash ring
+  if(S.flash>0){
+    const fr=18+26*(1-S.flash);
+    const fc=S.conv?'#059669':S.over?'#dc2626':'#7c3aed';
+    c.beginPath(); c.arc(bx,by,fr,0,Math.PI*2);
+    c.strokeStyle=fc+Math.round(S.flash*220).toString(16).padStart(2,'0');
+    c.lineWidth=4; c.stroke();
+  }
+
+  // Error label (hide on step 6 when converged — the big card covers it)
+  if(!(S.conv && S.step===6)){
+    const ht=((lv-YN)/(YX-YN)*100).toFixed(0);
+    const hti=parseInt(ht);
+    const htCol=S.conv?'#059669':hti>60?'#b71c1c':hti>30?'#e65100':'#059669';
+    const htBg=S.conv?'#d1fae5':hti>60?'#fee2e2':hti>30?'#ffedd5':'#d1fae5';
+    const htTxt=`Error: ${ht}%`;
+    c.font=`bold ${clamp(fs+1,10,13)}px 'Space Grotesk',sans-serif`;
+    const htW=c.measureText(htTxt).width+18;
+    c.strokeStyle=htCol+'77'; c.lineWidth=1.5; c.setLineDash([3,3]);
+    c.beginPath(); c.moveTo(bx,by-14); c.lineTo(bx,by-34); c.stroke(); c.setLineDash([]);
+    roundRect2(c,bx-htW/2,by-54,htW,21,7);
+    c.fillStyle=htBg; c.fill(); c.strokeStyle=htCol; c.lineWidth=1.8; c.stroke();
+    c.fillStyle=htCol; c.textAlign='center';
+    c.fillText(htTxt,bx,by-40);
+  }
+  const ht=((lv-YN)/(YX-YN)*100).toFixed(0);
+
+  // ── STEP 3: highlight trail + step count + error drop callout
+  if(S.step===3){
+    const ao=.7+.3*Math.abs(Math.sin(S.at*1.1*Math.PI));
+    // Big step counter badge bottom-left
+    const sc_txt=`${S.itr} step${S.itr!==1?'s':''} taken`;
+    c.font=`bold ${clamp(fs+2,11,15)}px 'Space Grotesk',sans-serif`;
+    const scw=c.measureText(sc_txt).width+18;
+    roundRect2(c,14,H-36,scw,22,8);
+    c.fillStyle=dk?'rgba(21,28,50,.9)':'rgba(255,255,255,.92)'; c.fill();
+    c.strokeStyle=dk?'#b388ff':'#7c3aed'; c.lineWidth=2; c.stroke();
+    c.fillStyle=dk?'#b388ff':'#7c3aed'; c.textAlign='left';
+    c.fillText(sc_txt,14+9,H-21);
+    // "Each step = fewer errors" label pointing to error badge
+    if(S.itr>0){
+      annotate(c,bx+22,by-60,'⬆ error drops each step!',`rgba(${dk?'100,210,160':'5,120,80'},${ao})`,clamp(fs,9,11));
+    } else {
+      // Prompt arrow pointing to button
+      const ao2=.5+.5*Math.abs(Math.sin(S.at*1.5*Math.PI));
+      annotate(c,W/2-60,H*.65,'👇 Press "Take a Step" below!',`rgba(${dk?'179,136,255':'100,40,180'},${ao2})`,clamp(fs+2,11,14));
+    }
+  }
+
+  // ── STEP 4: step-size effect — show TOO BIG / GOOD / TOO SMALL panels
+  if(S.step===4){
+    const panW=clamp(W*.38,130,200), panH=clamp(H*.28,80,110);
+    const panX=W-panW-10, panY=10;
+    // Panel bg
+    c.fillStyle=dk?'rgba(10,13,26,.9)':'rgba(255,255,255,.93)';
+    c.strokeStyle=dk?'rgba(179,136,255,.4)':'rgba(124,58,237,.3)';
+    c.lineWidth=2; roundRect2(c,panX,panY,panW,panH,12); c.fill(); c.stroke();
+    const lfs=clamp(W*.012,9,12);
+    c.font=`bold ${lfs+1}px 'Space Grotesk',sans-serif`;
+    c.fillStyle=dk?'#b388ff':'#7c3aed'; c.textAlign='center';
+    c.fillText('⚡ Step Size Effect',panX+panW/2,panY+14);
+    // Three rows
+    const rows=[
+      {icon:'🐢',lbl:'Too SMALL',desc:'Safe but very slow',col:dk?'#f5c842':'#d97706'},
+      {icon:'✅',lbl:'Just RIGHT',desc:'Gets there perfectly',col:dk?'#2dd4a0':'#059669'},
+      {icon:'🚀',lbl:'Too BIG',  desc:'Jumps over the dip!',col:dk?'#f56565':'#dc2626'},
+    ];
+    rows.forEach((r,i)=>{
+      const ry=panY+24+i*(panH-20)/3;
+      // Highlight current state
+      const isCurrent=(S.lr<.04&&i===0)||(S.lr>=.04&&S.lr<=.45&&i===1)||(S.lr>.45&&i===2);
+      if(isCurrent){
+        roundRect2(c,panX+4,ry-1,panW-8,20,5);
+        c.fillStyle=r.col+'33'; c.fill();
+        c.strokeStyle=r.col; c.lineWidth=1.5; c.stroke();
+      }
+      c.font=`${lfs}px serif`; c.textAlign='left'; c.fillStyle=r.col;
+      c.fillText(r.icon,panX+10,ry+13);
+      c.font=`bold ${lfs}px 'Space Grotesk',sans-serif`;
+      c.fillStyle=r.col; c.fillText(r.lbl,panX+28,ry+8);
+      c.font=`${lfs-1}px 'Space Grotesk',sans-serif`;
+      c.fillStyle=dk?'rgba(255,255,255,.6)':'rgba(0,0,0,.5)'; c.fillText(r.desc,panX+28,ry+18);
+    });
+    // Arrow pointing to slider in side panel
+    if(Math.abs(gv)>.1){
+      const nxt=clamp(th-S.lr*gv,XN+.05,XX-.05);
+      const midX=(bx+TX(nxt))/2;
+      const stepLbl=S.lr>.45?'🚀 TOO BIG — flies past!':S.lr<.04?'🐢 Too small — very slow':'✅ Good size';
+      const stepCol=S.lr>.45?dk?'#f56565':'#dc2626':S.lr<.04?dk?'#f5c842':'#d97706':dk?'#2dd4a0':'#059669';
+      c.font=`bold ${clamp(fs+1,10,13)}px 'Space Grotesk',sans-serif`;
+      const sw=c.measureText(stepLbl).width+14;
+      roundRect2(c,midX-sw/2,by+46,sw,20,6);
+      c.fillStyle=stepCol+'22'; c.fill(); c.strokeStyle=stepCol; c.lineWidth=2; c.stroke();
+      c.fillStyle=stepCol; c.textAlign='center'; c.fillText(stepLbl,midX,by+60);
+      // bracket
+      c.strokeStyle=stepCol+'99'; c.lineWidth=1.5;
+      [[bx,by+36,bx,by+44],[bx,by+40,TX(nxt),by+40],[TX(nxt),by+36,TX(nxt),by+44]].forEach(([x1,y1,x2,y2])=>{
+        c.beginPath(); c.moveTo(x1,y1); c.lineTo(x2,y2); c.stroke();
+      });
+    }
+  }
+
+  // ── STEP 5: repeat cycle diagram + live step counter
+  if(S.step===5){
+    drawRepeatCycle(c,W,H,dk,fs);
+    // Step counter bottom left
+    const sc2=`${S.itr} steps done`;
+    c.font=`bold ${clamp(fs+1,10,13)}px 'Space Grotesk',sans-serif`;
+    const sw2=c.measureText(sc2).width+16;
+    roundRect2(c,10,H-34,sw2,22,7);
+    c.fillStyle=dk?'rgba(21,28,50,.9)':'rgba(255,255,255,.92)'; c.fill();
+    c.strokeStyle=dk?'#2dd4a0':'#059669'; c.lineWidth=2; c.stroke();
+    c.fillStyle=dk?'#2dd4a0':'#059669'; c.textAlign='left'; c.fillText(sc2,10+8,H-19);
+    if(S.itr===0){
+      const ao3=.5+.5*Math.abs(Math.sin(S.at*1.4*Math.PI));
+      annotate(c,W/2-80,H*.6,'👇 Press ⏩ "Hike to Valley"!',`rgba(${dk?'179,136,255':'100,40,180'},${ao3})`,clamp(fs+3,13,16));
+    }
+  }
+
+  // ── STEP 6: clean two-dip comparison — one state at a time
+  if(S.step===6){
+    const ao=.6+.4*Math.abs(Math.sin(S.at*.7*Math.PI));
+    const lx=-0.90, rx=2.53;
+    const lpx=TX(lx), lpy=TY(J(lx));
+    const rpx=TX(rx), rpy=TY(J(rx));
+
+    if(!S.conv && S.itr===0){
+      // ── State A: not started yet — show both dips labeled simply, one action prompt
+      // Left dip dot + label
+      c.beginPath(); c.arc(lpx,lpy,8,0,Math.PI*2);
+      c.fillStyle=dk?'#f56565':'#dc2626'; c.fill();
+      c.font=`bold ${clamp(fs+2,11,15)}px 'Space Grotesk',sans-serif`;
+      c.fillStyle=dk?'#f56565':'#dc2626'; c.textAlign='center';
+      c.fillText('⚠ Trap dip',lpx,lpy-14);
+      c.font=`${clamp(fs,9,11)}px 'Space Grotesk',sans-serif`;
+      c.fillStyle=dk?'rgba(255,150,150,.8)':'rgba(180,0,0,.7)'; c.textAlign='center';
+      c.fillText('(not the lowest)',lpx,lpy-3);
+      // Right dip dot + label
+      c.beginPath(); c.arc(rpx,rpy,8,0,Math.PI*2);
+      c.fillStyle=dk?'#2dd4a0':'#059669'; c.fill();
+      c.font=`bold ${clamp(fs+2,11,15)}px 'Space Grotesk',sans-serif`;
+      c.fillStyle=dk?'#2dd4a0':'#059669'; c.textAlign='center';
+      c.fillText('✅ Best dip',rpx,rpy-14);
+      c.font=`${clamp(fs,9,11)}px 'Space Grotesk',sans-serif`;
+      c.fillStyle=dk?'rgba(100,220,170,.8)':'rgba(5,100,60,.7)'; c.textAlign='center';
+      c.fillText('(real lowest point!)',rpx,rpy-3);
+      // Single action banner at bottom
+      const ao2=.45+.55*Math.abs(Math.sin(S.at*1.3*Math.PI));
+      const btxt='👉 Step 1: Move "Start point" slider LEFT, then press ⏩ Hike to Valley';
+      c.font=`bold ${clamp(fs+1,10,13)}px 'Space Grotesk',sans-serif`;
+      const bw=Math.min(c.measureText(btxt).width+20, W-16);
+      roundRect2(c,W/2-bw/2,H-40,bw,26,8);
+      c.fillStyle=dk?`rgba(15,19,38,${ao2*.95})`:`rgba(255,255,255,${ao2*.95})`; c.fill();
+      c.strokeStyle=dk?`rgba(179,136,255,${ao2})`:`rgba(100,40,180,${ao2})`; c.lineWidth=2; c.stroke();
+      c.fillStyle=dk?`rgba(179,136,255,${ao2})`:`rgba(80,20,160,${ao2})`; c.textAlign='center';
+      c.fillText(btxt,W/2,H-24);
+
+    } else if(S.conv && inTrapDip()){
+      // ── State B: landed in trap dip — one big red instruction card
+      const cw=clamp(W*.55,200,320), ch=90;
+      const cx2=W/2-cw/2, cy2=H/2-ch/2-20;
+      roundRect2(c,cx2,cy2,cw,ch,12);
+      c.fillStyle=dk?'rgba(50,10,10,.96)':'rgba(255,242,242,.97)'; c.fill();
+      c.strokeStyle=dk?'#f56565':'#dc2626'; c.lineWidth=3; c.stroke();
+      // Header
+      c.font=`bold ${clamp(fs+4,14,18)}px 'Space Grotesk',sans-serif`;
+      c.fillStyle=dk?'#f56565':'#dc2626'; c.textAlign='center';
+      c.fillText('⚠ You landed in the TRAP dip!',cx2+cw/2,cy2+22);
+      // Divider
+      c.strokeStyle=dk?'rgba(245,101,101,.3)':'rgba(220,38,38,.2)'; c.lineWidth=1;
+      c.beginPath(); c.moveTo(cx2+12,cy2+30); c.lineTo(cx2+cw-12,cy2+30); c.stroke();
+      // Step 1
+      c.font=`bold ${clamp(fs+1,10,13)}px 'Space Grotesk',sans-serif`;
+      c.fillStyle=dk?'rgba(255,200,100,.95)':'rgba(130,50,0,.9)'; c.textAlign='left';
+      c.fillText('① Press the  ↺ Reset  button',cx2+14,cy2+48);
+      // Step 2
+      c.fillStyle=dk?'rgba(255,200,100,.95)':'rgba(130,50,0,.9)';
+      c.fillText('② Drag "Start point" slider all the way RIGHT',cx2+14,cy2+65);
+      // Step 3
+      c.fillStyle=dk?'rgba(45,212,160,.95)':'rgba(5,100,60,.9)';
+      c.fillText('③ Press ⏩ Hike to Valley — you will reach the BEST dip!',cx2+14,cy2+82);
+
+    } else if(S.conv && !inTrapDip()){
+      // ── State C: landed in best dip — big green congrats
+      const cw=clamp(W*.52,190,300), ch=70;
+      const cx2=W/2-cw/2, cy2=H/2-ch/2-20;
+      roundRect2(c,cx2,cy2,cw,ch,12);
+      c.fillStyle=dk?'rgba(5,30,20,.96)':'rgba(240,255,248,.97)'; c.fill();
+      c.strokeStyle=dk?'#2dd4a0':'#059669'; c.lineWidth=3; c.stroke();
+      c.font=`bold ${clamp(fs+4,14,18)}px 'Space Grotesk',sans-serif`;
+      c.fillStyle=dk?'#2dd4a0':'#059669'; c.textAlign='center';
+      c.fillText('✅ Best dip reached!',cx2+cw/2,cy2+24);
+      c.font=`${clamp(fs+1,10,13)}px 'Space Grotesk',sans-serif`;
+      c.fillStyle=dk?'rgba(100,220,170,.9)':'rgba(5,100,60,.8)'; c.textAlign='center';
+      c.fillText('This is the lowest possible error.',cx2+cw/2,cy2+43);
+      c.fillText('Now try starting from the LEFT and compare! →',cx2+cw/2,cy2+59);
+
+    } else {
+      // ── State D: hiking in progress — just show the two dip labels simply
+      c.font=`bold ${clamp(fs+1,10,13)}px 'Space Grotesk',sans-serif`;
+      c.fillStyle=dk?'rgba(245,101,101,.8)':'rgba(180,0,0,.75)'; c.textAlign='center';
+      c.fillText('⚠ Trap',lpx, lpy-10);
+      c.fillStyle=dk?'rgba(45,212,160,.8)':'rgba(5,100,60,.75)'; c.textAlign='center';
+      c.fillText('✅ Best',rpx, rpy-10);
+    }
+  }
+  // ── STEP 0: mountain labels
+  if(S.step===0){
+    const ao=.5+.5*Math.abs(Math.sin(S.at*.9*Math.PI));
+    annotate(c,TX(XN)+16,TY(4.2),'⬆ More errors',`rgba(${dk?'240,100,80':'200,38,38'},${ao})`,clamp(fs,9,11));
+    annotate(c,TX(XN)+16,TY(.8),'⬇ Fewer errors',`rgba(${dk?'100,210,160':'5,120,80'},${ao})`,clamp(fs,9,11));
+    const ao2=.5+.5*Math.abs(Math.sin(S.at*1.1*Math.PI));
+    annotate(c,TX(2.53)+18,TY(J(2.53)),'Goal: reach here!',`rgba(${dk?'100,210,160':'5,120,80'},${ao2})`,clamp(fs,9,11));
+  }
+  // ── STEP 1: hiker callout
+  if(S.step===1){
+    const ao=.6+.4*Math.abs(Math.sin(S.at*Math.PI));
+    annotate(c,bx+20,by-8,'← Hiker = the model',`rgba(${dk?'120,180,255':'25,80,200'},${ao})`,clamp(fs-1,8,11));
+    annotate(c,bx+20,by+8,`Error: ${ht}%`,`rgba(${dk?'240,100,100':'180,28,28'},${ao})`,clamp(fs-2,7,10));
+  }
+
+  // Converged / overshot badge — dip-aware (hidden on step 6 — the inline card covers it)
+  if(S.conv && S.step!==6){
+    if(inTrapDip()){
+      drawBadge(c,'⚠️ Trap dip! Hit Reset → move Start RIGHT → Hike again',bx,by-66,'#b45309','#fef3c7',clamp(fs+1,10,13));
+    } else {
+      drawBadge(c,'🏁 Best dip reached! Model fully trained!',bx,by-66,'#059669','#d1fae5',clamp(fs+1,11,14));
+    }
+  } else if(S.over){
+    drawBadge(c,'⚠️ Overshot! Reduce step size and try again',bx,by-66,'#dc2626','#fee2e2',clamp(fs+1,11,14));
+  }
+
+  // Hiker
+  drawHiker(c,bx,by,dk,fs);
+
+  c.restore();
+}
+
+function annotate(c,x,y,txt,col,fs){
+  c.font=`bold ${fs}px 'Space Grotesk',sans-serif`;
+  c.fillStyle=col; c.textAlign='left';
+  c.fillText(txt,x,y);
+}
+
+function drawRepeatCycle(c,W,H,dk,fs){
+  const pw=clamp(W*.36,150,230), ph=clamp(H*.38,130,190);
+  const px=W-pw-10, py=10;
+  c.fillStyle=dk?'rgba(10,13,26,.88)':'rgba(255,255,255,.92)';
+  c.strokeStyle=dk?'rgba(179,136,255,.4)':'rgba(124,58,237,.3)';
+  c.lineWidth=2;
+  roundRect2(c,px,py,pw,ph,13); c.fill(); c.stroke();
+  const tfs=clamp(W*.012,9,12);
+  c.font=`bold ${tfs+1}px 'Space Grotesk',sans-serif`;
+  c.fillStyle=dk?'#b388ff':'#7c3aed'; c.textAlign='center';
+  c.fillText('🔁 Training Cycle',px+pw/2,py+15);
+  const cx=px+pw/2, cy=py+ph/2+8, r=clamp(pw*.27,36,52);
+  const nodes=[
+    {x:cx,y:cy-r,icon:'🦶',lbl:'Feel\nSlope',col:'#d97706',bg:dk?'#3e2000':'#fff3e0'},
+    {x:cx-r*.88,y:cy+r*.52,icon:'⬇️',lbl:'Step\nDown',col:'#2254d4',bg:dk?'#0d2040':'#e3f2fd'},
+    {x:cx+r*.88,y:cy+r*.52,icon:'✅',lbl:'Got\nBetter',col:'#059669',bg:dk?'#0a2010':'#d1fae5'},
+  ];
+  // Orbit ring
+  c.strokeStyle=dk?'rgba(255,255,255,.1)':'rgba(0,0,0,.07)';
+  c.lineWidth=2; c.setLineDash([7,7]);
+  c.lineDashOffset=-(S.at*16)%28;
+  c.beginPath(); c.arc(cx,cy,r*1.17,0,Math.PI*2); c.stroke();
+  c.setLineDash([]);
+  // Arrows between nodes
+  const aC=[dk?'rgba(253,150,68,.7)':'rgba(200,80,0,.7)',dk?'rgba(91,141,248,.7)':'rgba(25,80,200,.7)',dk?'rgba(45,212,160,.7)':'rgba(5,120,80,.7)'];
+  [[0,1],[1,2],[2,0]].forEach(([a,b],i)=>{
+    const n1=nodes[a],n2=nodes[b],nr=clamp(pw*.09,13,20);
+    const dx=n2.x-n1.x,dy=n2.y-n1.y,dist=Math.sqrt(dx*dx+dy*dy);
+    const ux=dx/dist,uy=dy/dist;
+    const x1=n1.x+ux*nr,y1=n1.y+uy*nr,x2=n2.x-ux*nr,y2=n2.y-uy*nr;
+    c.strokeStyle=aC[i]; c.lineWidth=2.5;
+    c.setLineDash([5,4]); c.lineDashOffset=-(S.at*12+i*18)%18;
+    c.beginPath(); c.moveTo(x1,y1); c.lineTo(x2,y2); c.stroke(); c.setLineDash([]);
+    drawArrow(c,x2-ux*2,y2-uy*2,x2,y2,aC[i],2,clamp(pw*.04,5,7));
+  });
+  nodes.forEach(n=>{
+    const nr=clamp(pw*.09,13,20);
+    c.beginPath(); c.arc(n.x,n.y,nr,0,Math.PI*2);
+    c.fillStyle=n.bg; c.fill(); c.strokeStyle=n.col; c.lineWidth=2; c.stroke();
+    c.font=`${clamp(pw*.085,11,18)}px serif`; c.textAlign='center'; c.textBaseline='middle';
+    c.fillText(n.icon,n.x,n.y); c.textBaseline='alphabetic';
+    c.font=`bold ${clamp(pw*.052,7,10)}px 'Space Grotesk',sans-serif`;
+    c.fillStyle=n.col; c.textAlign='center';
+    n.lbl.split('\n').forEach((l,li)=>c.fillText(l,n.x,n.y+nr+8+li*10));
+  });
+  c.font=`${clamp(W*.011,8,10)}px 'Space Grotesk',sans-serif`;
+  c.fillStyle=dk?'rgba(45,212,160,.8)':'rgba(5,100,60,.7)';
+  c.textAlign='center';
+  c.fillText('Each loop → fewer errors 🏁',px+pw/2,py+ph-9);
+}
+
+function drawHiker(c,bx,by,dk,fs){
+  const bounce=S.conv?0:S.bounceY*.45;
+  c.beginPath(); c.ellipse(bx,by+14,10,4,0,0,Math.PI*2);
+  c.fillStyle='rgba(0,0,0,.18)'; c.fill();
+  const icon=S.conv?'🧑‍🎤':S.over?'😵':'🧗';
+  c.font=`${clamp(S.W*.055,22,36)}px serif`; c.textAlign='center'; c.textBaseline='middle';
+  c.fillText(icon,bx,by+bounce-2); c.textBaseline='alphabetic';
+  const bc=S.conv?'#059669':S.over?'#dc2626':'#7c3aed';
+  const gr=c.createRadialGradient(bx,by,2,bx,by,17+3*Math.sin(S.pulse));
+  gr.addColorStop(0,bc+'44'); gr.addColorStop(1,bc+'00');
+  c.beginPath(); c.arc(bx,by,17+3*Math.sin(S.pulse),0,Math.PI*2); c.fillStyle=gr; c.fill();
+}
+
+function drawArrow(c,x1,y1,x2,y2,col,lw,hs){
+  const a=Math.atan2(y2-y1,x2-x1);
+  c.strokeStyle=col; c.fillStyle=col; c.lineWidth=lw;
+  c.beginPath(); c.moveTo(x1,y1); c.lineTo(x2,y2); c.stroke();
+  c.beginPath(); c.moveTo(x2,y2);
+  c.lineTo(x2-hs*Math.cos(a-.42),y2-hs*Math.sin(a-.42));
+  c.lineTo(x2-hs*Math.cos(a+.42),y2-hs*Math.sin(a+.42));
+  c.closePath(); c.fill();
+}
+
+function roundRect2(c,x,y,w,h,r){
+  c.beginPath(); c.moveTo(x+r,y); c.lineTo(x+w-r,y);
+  c.quadraticCurveTo(x+w,y,x+w,y+r); c.lineTo(x+w,y+h-r);
+  c.quadraticCurveTo(x+w,y+h,x+w-r,y+h); c.lineTo(x+r,y+h);
+  c.quadraticCurveTo(x,y+h,x,y+h-r); c.lineTo(x,y+r);
+  c.quadraticCurveTo(x,y,x+r,y); c.closePath();
+}
+
+function drawBadge(c,txt,cx,cy,col,bg,fs){
+  c.font=`bold ${fs}px 'Space Grotesk',sans-serif`;
+  const bw=c.measureText(txt).width+20;
+  roundRect2(c,cx-bw/2,cy-13,bw,21,7);
+  c.fillStyle=bg; c.fill(); c.strokeStyle=col; c.lineWidth=2; c.stroke();
+  c.fillStyle=col; c.textAlign='center'; c.fillText(txt,cx,cy+1);
+}
+
+/* ═══════════════════════════════════════════
+   LOSS CHART
+═══════════════════════════════════════════ */
+function drawLossChart(){
+  if(!ctxLc||!cvLc) return;
+  const c=ctxLc, cw=cvLc.width/S.dpr, ch=cvLc.height/S.dpr, dk=isDark();
+  c.save(); c.setTransform(S.dpr,0,0,S.dpr,0,0);
+  c.clearRect(0,0,cw,ch);
+  c.fillStyle=dk?'#0f1326':'#e3f2fd'; c.fillRect(0,0,cw,ch);
+  const h=S.lhist; if(h.length<2){c.restore();return;}
+  const mn=Math.min(...h), mx=Math.max(...h), rng=Math.max(mx-mn,.01);
+  const p=4, lx=i=>p+(i/(h.length-1))*(cw-p*2), ly=v=>ch-p-((v-mn)/rng)*(ch-p*2);
+  c.beginPath(); h.forEach((v,i)=>i===0?c.moveTo(lx(i),ly(v)):c.lineTo(lx(i),ly(v)));
+  c.lineTo(lx(h.length-1),ch-p); c.lineTo(p,ch-p); c.closePath();
+  c.fillStyle=dk?'rgba(91,141,248,.22)':'rgba(124,58,237,.12)'; c.fill();
+  c.beginPath(); h.forEach((v,i)=>i===0?c.moveTo(lx(i),ly(v)):c.lineTo(lx(i),ly(v)));
+  c.strokeStyle=dk?'#b388ff':'#7c3aed'; c.lineWidth=2; c.stroke();
+  c.beginPath(); c.arc(lx(h.length-1),ly(h[h.length-1]),3.5,0,Math.PI*2);
+  c.fillStyle=dk?'#b388ff':'#7c3aed'; c.fill();
+  c.restore();
+}
+
+/* ═══════════════════════════════════════════
+   PANEL UPDATE
+═══════════════════════════════════════════ */
+function updatePanel(){
+  const lv=J(S.theta), gv=dJ(S.theta);
+  const pct=Math.max(0,Math.min(100,((YX-lv)/(YX-YN))*100)).toFixed(0);
+
+  setEl('s-pos',S.theta<-0.5?'Far left':S.theta<0.5?'Left':S.theta<1.2?'Middle':S.theta<2?'Right':'Near valley');
+  const errEl=document.getElementById('s-err');
+  if(errEl){
+    errEl.textContent=S.conv?'🟢 Zero':lv>3?'🔴 Very high':lv>1.5?'🟠 High':lv>.5?'🟡 Medium':'🟢 Low';
+    errEl.className='sv '+(S.conv?'good':lv>3?'bad':lv>1?'warn':'good');
+  }
+  const ag=Math.abs(gv);
+  const slopeEl=document.getElementById('s-slope');
+  if(slopeEl){
+    slopeEl.textContent=ag<.05?'🟢 Flat':ag<1?'🟡 Gentle':ag<2.5?'🟠 Steep':'🔴 Very steep';
+    slopeEl.className='sv '+(ag<.05?'good':ag<1?'':ag<2.5?'warn':'bad');
+  }
+  setEl('s-steps',S.itr);
+  const convEl=document.getElementById('s-conv');
+  if(convEl){
+    convEl.textContent=S.conv?(inTrapDip()?'⚠️ Trap dip':'✅ Best dip!'):'Not yet';
+    convEl.className='sv '+(S.conv?(inTrapDip()?'warn':'good'):'');
+  }
+  setEl('s-pct',pct+'%');
+  const prog=document.getElementById('s-prog');
+  if(prog) prog.style.width=pct+'%';
+
+  const ana=document.getElementById('analogy-text');
+  if(ana){
+    if(S.conv && inTrapDip())
+      ana.innerHTML='⚠️ <b>Trap dip reached!</b> Error is still high. <b>Fix:</b> press Reset → drag "Start point" slider to the RIGHT → press Hike to Valley again.';
+    else if(S.conv)
+      ana.innerHTML='🏁 <b>Best dip reached!</b> Error is at the lowest possible. Model is fully trained!';
+    else if(S.over)
+      ana.innerHTML='⚠️ <b>Stepped too far!</b> Hiker jumped over the dip. <b>Fix:</b> drag "Step size" slider to the LEFT, then try again.';
+    else if(S.itr===0)
+      ana.innerHTML='Hiker is at the start. Press <b>Take a Step</b> to begin!';
+    else if(lv>3)
+      ana.innerHTML='High up — <b>lots of mistakes</b>. Keep stepping down!';
+    else if(lv>1)
+      ana.innerHTML='Getting closer! <b>Error decreasing</b> with each step.';
+    else
+      ana.innerHTML='Almost there! Near the dip bottom, <b>very few mistakes</b> left.';
+  }
+
+  const pe=document.getElementById('plain-explain');
+  if(pe){
+    const nxt=(S.theta-S.lr*gv).toFixed(2);
+    if(S.conv) pe.innerHTML='<b style="color:var(--green)">Done!</b> The model has learned.';
+    else pe.innerHTML=`<b>Next step:</b><br>${S.theta.toFixed(2)} − ${S.lr.toFixed(2)}×slope = <b>${nxt}</b>`;
+  }
+
+  // Sync mobile drawer stats
+  const lrsMsg=S.lr>.45?'⚠ TOO BIG':S.lr<.035?'🐢 Very small':'✓ Good';
+  setEl('m-err',document.getElementById('s-err')?.textContent||'—');
+  setEl('m-steps',S.itr);
+  setEl('m-conv',S.conv?(inTrapDip()?'⚠️ Trap dip':'✅ Best dip!'):'Not yet');
+  setEl('m-pct',pct+'%');
+  setEl('m-v-lr',S.lr.toFixed(2));
+  setEl('m-lrs',lrsMsg);
+  const mp=document.getElementById('m-prog'); if(mp)mp.style.width=pct+'%';
+  const mst=document.getElementById('m-sl-st'); if(mst)mst.value=Math.round(S.st*100);
+  drawMobileChart();
+  const lrsEl=document.getElementById('lrs-display');
+  if(lrsEl){
+    if(S.lr>.45) lrsEl.innerHTML='<span style="color:var(--red)">⚠ TOO BIG — might overshoot!</span>';
+    else if(S.lr<.035) lrsEl.innerHTML='<span style="color:var(--yellow)">🐢 Very small — very slow.</span>';
+    else lrsEl.innerHTML='<span style="color:var(--green)">✓ Good step size.</span>';
+  }
+}
+
+function setEl(id,v){const e=document.getElementById(id);if(e)e.textContent=v;}
+
+/* ═══════════════════════════════════════════
+   GD STEP / RUN
+═══════════════════════════════════════════ */
+function doStep(){
+  doStepThen(null);
+}
+
+function animHiker(from,to,ms,done){
+  if(S.animating) return;
+  S.animating=true;
+  const t0=performance.now();
+  function tick(now){
+    const t=Math.min((now-t0)/ms,1);
+    const e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+    S.theta=from+(to-from)*e;
+    if(t<1) requestAnimationFrame(tick);
+    else{S.theta=to;S.animating=false;if(done)done();}
+  }
+  requestAnimationFrame(tick);
+}
+
+function runToValley(){
+  const br=document.getElementById('btn-run');
+  // If already running, stop it
+  if(S.running){
+    S.running=false;
+    S.animating=false;
+    if(S.rt){clearTimeout(S.rt);S.rt=null;}
+    if(br)br.textContent='⏩ Hike to Valley';
+    return;
+  }
+  if(S.conv||S.itr>=S.maxItr) return;
+  S.running=true;
+  if(br) br.textContent='⏹ Stop';
+
+  function scheduleNext(){
+    if(!S.running||S.conv||S.itr>=S.maxItr){
+      S.running=false;
+      if(br)br.textContent='⏩ Hike to Valley';
+      return;
+    }
+    // Delay between steps — respects speed slider
+    const delay=Math.max(80, 600-S.stepInterval*4);
+    S.rt=setTimeout(()=>{
+      if(!S.running){return;}
+      doStepThen(scheduleNext);
+    }, delay);
+  }
+  scheduleNext();
+}
+
+// doStep with explicit callback — avoids interval/animation race
+function doStepThen(cb){
+  if(S.itr>=S.maxItr||S.conv||S.animating){if(cb)cb();return;}
+  const gv=dJ(S.theta), fromT=S.theta, pl=J(S.theta);
+  const toT=clamp(S.theta-S.lr*gv, XN+.08, XX-.08);
+  S.prevTheta=fromT;
+  const animMs=Math.max(160,400-S.stepInterval*2);
+  animHiker(fromT,toT,animMs,()=>{
+    S.path.push({x:S.theta,y:J(S.theta)});
+    S.lhist.push(J(S.theta));
+    S.itr++;
+    S.over=J(S.theta)>pl+.04;
+    S.conv=Math.abs(dJ(S.theta))<.025&&!S.over;
+    S.flash=1.0;
+    drawScene();
+    if(cb) cb();
+  });
+}
+
+/* ═══════════════════════════════════════════
+   STEP NAVIGATION
+═══════════════════════════════════════════ */
+function goStep(i){
+  S.step=Math.max(0,Math.min(S.nS-1,i));
+  const d=STEPS[S.step];
+  // Update step bar
+  document.querySelectorAll('.sn').forEach((el,j)=>{
+    el.className='sn'+(j<S.step?' done':j===S.step?' active':'');
+  });
+  // Update narration
+  setEl('nicon',d.e);
+  setEl('nstep',`STEP ${S.step+1} OF ${S.nS}`);
+  setEl('ntitle',d.t);
+  setEl('nsub',d.sub);
+  setEl('ntip-icon',d.tip.i);
+  setEl('ntip-text',d.tip.t);
+  // Buttons
+  const prevBtn=document.getElementById('prevBtn');
+  const nextBtn=document.getElementById('nextBtn');
+  if(prevBtn) prevBtn.disabled=(S.step===0);
+  const isLast = S.step===S.nS-1;
+  if(nextBtn) nextBtn.textContent = isLast ? 'Finish 🏆' : `Next → Step ${S.step+2}`;
+  document.getElementById('btn-step').style.display=S.step>=3?'':'none';
+  document.getElementById('btn-run').style.display=S.step>=5?'':'none';
+  // Reset trail at step 2
+  if(S.step===2){
+    S.path=[{x:S.theta,y:J(S.theta)}];
+    S.lhist=[J(S.theta)];
+    S.itr=0;S.conv=false;S.over=false;
+  }
+  drawScene();
+}
+
+function nextStep(){if(S.step<S.nS-1)goStep(S.step+1);else showSumm();}
+function prevStep(){if(S.step>0)goStep(S.step-1);}
+
+function buildStepBar(){
+  const sb=document.getElementById('sb'); sb.innerHTML='';
+  STEPS.forEach((s,i)=>{
+    const d=document.createElement('div');
+    d.className='sn'+(i<S.step?' done':i===S.step?' active':'');
+    d.onclick=()=>goStep(i); d.title=s.t;
+    d.innerHTML=`<div class="sc2">${i+1}</div><div class="sl">${s.e} ${s.t.substring(0,16)}…</div>`;
+    sb.appendChild(d);
+  });
+}
+
+/* ═══════════════════════════════════════════
+   CONTROLS
+═══════════════════════════════════════════ */
+function setLR(v){
+  S.lr=v/100;
+  setEl('v-lr',S.lr.toFixed(2));
+  setEl('m-v-lr',S.lr.toFixed(2));
+  // keep both sliders in sync
+  const sl=document.getElementById('sl-lr'); if(sl)sl.value=v;
+  const msl=document.getElementById('m-sl-lr'); if(msl)msl.value=v;
+}
+function setST(v){
+  const theta=v/100; S.st=theta; S.theta=theta;
+  const lbl=theta<-1?'Far left':theta<0?'Left':theta<1?'Centre':theta<2?'Right':'Far right';
+  setEl('v-st',lbl); setEl('m-v-st',lbl);
+  const sl=document.getElementById('sl-st'); if(sl)sl.value=v;
+  const msl=document.getElementById('m-sl-st'); if(msl)msl.value=v;
+  S.path=[{x:S.theta,y:J(S.theta)}]; S.lhist=[J(S.theta)];
+  S.itr=0;S.conv=false;S.over=false;drawScene();
+}
+function setSpeed(v){
+  S.stepInterval=v*8;
+  const mult=(v/50).toFixed(1);
+  setEl('rv-spd',mult+'×');
+}
+function toggleDrawer(){
+  const d=document.getElementById('mobile-drawer');
+  const o=document.getElementById('drawer-overlay');
+  const open=d.classList.toggle('open');
+  o.classList.toggle('on',open);
+  if(open) resizeMobileChart();
+}
+function closeDrawer(){
+  document.getElementById('mobile-drawer').classList.remove('open');
+  document.getElementById('drawer-overlay').classList.remove('on');
+}
+let cvMlc,ctxMlc;
+function resizeMobileChart(){
+  cvMlc=document.getElementById('m-lc');
+  if(!cvMlc)return;
+  const wrap=cvMlc.parentElement;
+  cvMlc.width=wrap.clientWidth*S.dpr; cvMlc.height=56*S.dpr;
+  cvMlc.style.width=wrap.clientWidth+'px'; cvMlc.style.height='56px';
+  ctxMlc=cvMlc.getContext('2d'); ctxMlc.scale(S.dpr,S.dpr);
+  drawMobileChart();
+}
+function drawMobileChart(){
+  if(!ctxMlc||!cvMlc)return;
+  const c=ctxMlc,cw=cvMlc.width/S.dpr,ch=cvMlc.height/S.dpr,dk=isDark();
+  c.save(); c.setTransform(S.dpr,0,0,S.dpr,0,0);
+  c.clearRect(0,0,cw,ch);
+  c.fillStyle=dk?'#0f1326':'#e3f2fd'; c.fillRect(0,0,cw,ch);
+  const h=S.lhist; if(h.length>1){
+    const mn=Math.min(...h),mx=Math.max(...h),rng=Math.max(mx-mn,.01);
+    const p=3,lx=i=>p+(i/(h.length-1))*(cw-p*2),ly=v=>ch-p-((v-mn)/rng)*(ch-p*2);
+    c.beginPath(); h.forEach((v,i)=>i===0?c.moveTo(lx(i),ly(v)):c.lineTo(lx(i),ly(v)));
+    c.strokeStyle=dk?'#b388ff':'#7c3aed'; c.lineWidth=2; c.stroke();
+  }
+  c.restore();
+}
+function toggleTheme(){
+  document.documentElement.classList.toggle('dark');
+  document.documentElement.classList.toggle('light');
+  setEl('tbtn',isDark()?'☀️':'🌙');
+  drawScene();
+}
+// Called by the Next/Start button — handles both home and in-sim states
+function ctrlNext(){
+  if(document.getElementById('intro') && !document.getElementById('intro').classList.contains('off')){
+    startSim();
+  } else {
+    nextStep();
+  }
+}
+
+function startSim(){
+  document.getElementById('intro').classList.add('off');
+  document.getElementById('sb').style.display='';
+  document.getElementById('narr').style.display='';
+  showSimControls();
+  buildStepBar(); goStep(0);
+}
+
+function showSimControls(){
+  document.getElementById('prevBtn').style.display='';
+  document.getElementById('resetBtn').style.display='';
+  document.getElementById('spd-row').style.display='';
+  document.getElementById('drawer-btn').style.display=''; // CSS @media controls mobile-only
+  const nb=document.getElementById('nextBtn');
+  nb.style.fontSize=''; nb.style.padding='';
+}
+
+function showHomeControls(){
+  document.getElementById('prevBtn').style.display='none';
+  document.getElementById('resetBtn').style.display='none';
+  document.getElementById('spd-row').style.display='none';
+  document.getElementById('btn-step').style.display='none';
+  document.getElementById('btn-run').style.display='none';
+  document.getElementById('drawer-btn').style.display='none';
+  document.getElementById('sb').style.display='none';
+  document.getElementById('narr').style.display='none';
+  closeDrawer();
+  const nb=document.getElementById('nextBtn');
+  nb.textContent='▶ Start';
+  nb.style.fontSize='clamp(12px,1.5vw,15px)';
+  nb.style.padding='8px 22px';
+}
+function fullReset(){
+  if(S.rt){clearTimeout(S.rt);S.rt=null;}
+  S.running=false; S.animating=false;
+  const br=document.getElementById('btn-run');
+  if(br) br.textContent='⏩ Hike to Valley';
+  S.theta=S.st; S.path=[{x:S.theta,y:J(S.theta)}]; S.lhist=[J(S.theta)];
+  S.itr=0;S.conv=false;S.over=false;S.flash=0;
+  document.getElementById('summ').classList.remove('on');
+  document.getElementById('intro').classList.remove('off');
+  const dlg=document.getElementById('chal-ov');
+  if(dlg) dlg.classList.remove('on');
+  showHomeControls();  // hides prevBtn, resetBtn, spd-row, sb, narr and resets Next → Start
+  buildStepBar(); goStep(0);
+}
+
+/* ═══════════════════════════════════════════
+   CHALLENGE
+═══════════════════════════════════════════ */
+const QS=[
+  {q:'The hiker keeps jumping over the valley and never settles. What should you do?',
+   o:['Make step size LARGER','Make step size SMALLER','Start from a different position','Take more steps'],
+   a:1,fb:'✓ Correct! Step size too large — reduce it so hiker lands inside the valley.'},
+  {q:'Hiker stopped at a dip but the error is still quite high. What should you do?',
+   o:['The model is done — accept the result','Press Reset, move Start point slider to the RIGHT, then Hike again','Make the step size smaller','Keep pressing Take a Step more times'],
+   a:1,fb:'✓ Correct! When you land in a trap dip, Reset and start from a different position (further right). You will land in the deeper, better dip with a much lower final error.'},
+  {q:'What does the HEIGHT of the mountain represent?',
+   o:['The learning rate','How fast the hiker walks','How many wrong predictions the model makes','The starting position'],
+   a:2,fb:'✓ Exactly! Height = prediction error. Valley = fewest mistakes = trained model!'},
+  {q:'How does the hiker decide which direction to step?',
+   o:['They guess randomly','They feel the slope — always step downhill','They look at a map','They ask for help'],
+   a:1,fb:'✓ Correct! Feeling the slope = computing the gradient. Always go downhill!'},
+];
+function openChal(){
+  const q=QS[Math.floor(Math.random()*QS.length)];
+  setEl('cq',q.q);
+  const opts=document.getElementById('co'); opts.innerHTML='';
+  q.o.forEach((o,i)=>{
+    const b=document.createElement('button'); b.className='dlg-opt';
+    b.textContent=['A','B','C','D'][i]+'. '+o;
+    b.onclick=()=>{
+      document.querySelectorAll('.dlg-opt').forEach((x,j)=>{
+        x.className='dlg-opt'+(j===q.a?' correct':j===i&&i!==q.a?' wrong':'');
+        x.onclick=null;
+      });
+      const fb=document.getElementById('cf');
+      fb.className='dlg-fb '+(i===q.a?'ok':'err');
+      fb.textContent=i===q.a?q.fb:`✗ Not quite. Correct: "${q.o[q.a]}" — ${q.fb}`;
+    };
+    opts.appendChild(b);
+  });
+  document.getElementById('cf').className='dlg-fb';
+  document.getElementById('chal-ov').classList.add('on');
+}
+function closeChal(){document.getElementById('chal-ov').classList.remove('on');}
+
+/* ═══════════════════════════════════════════
+   SUMMARY
+═══════════════════════════════════════════ */
+const SC=[
+  {e:'⛰️',t:'Mountain = Error Surface',d:'Height = mistakes. Valley = trained model.'},
+  {e:'🧗',t:'Hiker = Current Model Guess',d:'Position = model\'s current prediction quality.'},
+  {e:'🦶',t:'Feeling Slope = Gradient',d:'Steepness shows: go the opposite direction!'},
+  {e:'👟',t:'Step Size = Learning Rate',d:'Too large = overshoot. Too small = crawl.'},
+  {e:'🔁',t:'Repeat = Training',d:'Thousands of tiny steps = fully trained model.'},
+  {e:'⛰️⛰️',t:'Two Dips — One is a Trap!',d:'The shallow dip on the left looks like the bottom but is not. The deep dip on the right is the real best answer. Where you start decides which dip you fall into — so real AI engineers train from many different start points.'},
+  {e:'🏁',t:'Valley = Convergence',d:'Can\'t go lower = model done training!'},
+  {e:'🏆',t:'Gradient Descent',d:'The algorithm every AI uses to learn from data.'},
+];
+function showSumm(){
+  const g=document.getElementById('summ-list'); g.innerHTML='';
+  SC.forEach(s=>{
+    const d=document.createElement('div'); d.className='sum-check';
+    d.innerHTML=`<div class="sum-dot">✓</div><div class="sum-txt"><b>${s.e} ${s.t}</b> — ${s.d}</div>`;
+    g.appendChild(d);
+  });
+  document.getElementById('summ').classList.add('on');
+}
+
+/* ═══════════════════════════════════════════
+   TOOLTIP
+═══════════════════════════════════════════ */
+function showTip(e,html){
+  const t=document.getElementById('ntip'); t.innerHTML=html; t.style.display='block';
+  const r=t.getBoundingClientRect();
+  let x=e.clientX+14, y=e.clientY-r.height/2;
+  if(x+r.width>window.innerWidth-8) x=e.clientX-r.width-14;
+  if(y<8) y=8;
+  if(y+r.height>window.innerHeight-8) y=window.innerHeight-r.height-8;
+  t.style.left=x+'px'; t.style.top=y+'px';
+}
+function hideTip(){document.getElementById('ntip').style.display='none';}
+
+function setupEvents(){
+  if(!cvFx) return;
+  cvFx.addEventListener('mousemove',e=>{
+    const r=cvFx.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top;
+    const dx=mx-TX(S.theta), dy=my-TY(J(S.theta));
+    const ht=((J(S.theta)-YN)/(YX-YN)*100).toFixed(0);
+    if(Math.sqrt(dx*dx+dy*dy)<22){
+      showTip(e,`<b>🧗 The Hiker</b><br>Error: ${ht}%<br>Steps: ${S.itr}<br>${S.conv?'✅ Reached valley!':'Still hiking…'}`);
+    } else {
+      const xv=FX(mx);
+      if(xv>=XN&&xv<=XX){
+        const h=((J(xv)-YN)/(YX-YN)*100).toFixed(0);
+        showTip(e,`Error here: ${h}%<br><span style="font-size:10px;color:var(--text3)">Click to place hiker here</span>`);
+      } else hideTip();
+    }
+  });
+  cvFx.addEventListener('mouseleave',hideTip);
+  cvFx.addEventListener('click',e=>{
+    if(!document.getElementById('intro').classList.contains('off')) return;
+    const r=cvFx.getBoundingClientRect();
+    const xv=FX(e.clientX-r.left);
+    if(xv>=XN+.1&&xv<=XX-.1){
+      S.theta=xv; S.st=xv;
+      document.getElementById('sl-st').value=Math.round(xv*100);
+      const lbl=xv<-1?'Far left':xv<0?'Left':xv<1?'Centre':xv<2?'Right':'Far right';
+      setEl('v-st',lbl);
+      S.path=[{x:xv,y:J(xv)}]; S.lhist=[J(xv)];
+      S.itr=0;S.conv=false;S.over=false;drawScene();
+    }
+  });
+  // Touch support
+  cvFx.addEventListener('touchend',e=>{
+    if(!document.getElementById('intro').classList.contains('off')) return;
+    const r=cvFx.getBoundingClientRect();
+    const touch=e.changedTouches[0];
+    const xv=FX(touch.clientX-r.left);
+    if(xv>=XN+.1&&xv<=XX-.1){
+      S.theta=xv; S.st=xv;
+      document.getElementById('sl-st').value=Math.round(xv*100);
+      S.path=[{x:xv,y:J(xv)}]; S.lhist=[J(xv)];
+      S.itr=0;S.conv=false;S.over=false;drawScene();
+    }
+  });
+  // Keyboard
+  document.addEventListener('keydown',ev=>{
+    if(ev.key==='ArrowRight') nextStep();
+    if(ev.key==='ArrowLeft')  prevStep();
+    if(ev.key===' '){ev.preventDefault(); if(S.step>=3)doStep();}
+    if(ev.key==='Escape') closeChal();
+  });
+}
+
+/* ═══════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════ */
+window.addEventListener('load',()=>{
+  resizeCanvas();
+  S.path=[{x:S.theta,y:J(S.theta)}];
+  S.lhist=[J(S.theta)];
+  buildStepBar();
+  goStep(0);
+  showHomeControls();
+  setupEvents();
+  requestAnimationFrame(loop);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,1210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rankine Cycle · Interactive Simulator</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.11.4/gsap.min.js"></script>
+<style>
+/* ── TOKENS ── */
+:root {
+  --bg:#f0f4f8; --surf:#fff; --surf2:#f8fafc; --brd:#dde3ec;
+  --fire:#e05a1a; --text:#1e293b; --muted:#64748b; --faint:#94a3b8;
+  --mono:'JetBrains Mono',monospace;
+  --sh:0 1px 4px rgba(0,0,0,.07),0 4px 14px rgba(0,0,0,.05);
+  --sh-lg:0 6px 24px rgba(0,0,0,.14);
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+html{font-size:16px;}
+body{font-family:'Inter',sans-serif;color:var(--text);background:var(--bg);}
+
+/* ── HEADER ── */
+#hdr{
+  position:relative;display:flex;align-items:center;justify-content:space-between;
+  padding:0 clamp(10px,3vw,20px);height:52px;
+  background:var(--surf);border-bottom:1px solid var(--brd);
+  box-shadow:0 1px 4px rgba(0,0,0,.06);z-index:20;flex-shrink:0;
+}
+.logo{display:flex;align-items:center;gap:9px;min-width:0;}
+.logo-icon{
+  flex-shrink:0;width:32px;height:32px;border-radius:8px;
+  background:linear-gradient(135deg,#e05a1a,#f97316);
+  display:flex;align-items:center;justify-content:center;font-size:17px;
+}
+.logo-text{font-size:clamp(.78rem,2vw,.97rem);font-weight:700;white-space:nowrap;}
+.logo-sub{font-size:clamp(.52rem,1.1vw,.61rem);color:var(--muted);font-family:var(--mono);}
+
+/* ── LAYOUT ── */
+#appWrap{display:flex;flex-direction:row;overflow:hidden;}
+#leftCol{flex:1;display:flex;flex-direction:column;min-width:0;overflow:hidden;}
+#cvWrap{position:relative;background:#dce8f4;overflow:hidden;flex-shrink:0;}
+#threeCanvas{display:block;width:100%;height:100%;}
+
+/* ── PANEL ── */
+#pnl{
+  flex-shrink:0;background:var(--surf);border-left:1px solid var(--brd);
+  display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden;
+}
+#pnl::-webkit-scrollbar{width:3px;}
+#pnl::-webkit-scrollbar-thumb{background:#c8d3e0;border-radius:2px;}
+.ps{padding:12px 13px;border-bottom:1px solid var(--brd);}
+.sl{font-size:.58rem;font-family:var(--mono);color:var(--faint);letter-spacing:1px;text-transform:uppercase;margin-bottom:7px;}
+.cc{background:var(--surf2);border-radius:9px;padding:11px;border:1px solid var(--brd);}
+.cn{font-size:clamp(.85rem,2vw,1rem);font-weight:700;margin-bottom:5px;}
+.cst{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;}
+.sb{background:#fff;border-radius:6px;padding:7px 9px;border:1px solid var(--brd);}
+.sbl{font-size:.53rem;color:var(--faint);font-family:var(--mono);text-transform:uppercase;}
+.sbv{font-size:clamp(.76rem,1.8vw,.9rem);font-weight:700;margin-top:2px;font-family:var(--mono);}
+.cdesc{font-size:clamp(.64rem,1.3vw,.7rem);color:var(--muted);line-height:1.58;padding-top:7px;border-top:1px solid var(--brd);margin-top:3px;overflow-wrap:break-word;}
+
+/* Slider */
+.sr{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;}
+.sti{font-size:clamp(.72rem,1.5vw,.8rem);font-weight:600;}
+.sv{font-family:var(--mono);font-size:clamp(.72rem,1.5vw,.8rem);font-weight:700;color:var(--fire);}
+input[type=range]{
+  -webkit-appearance:none;width:100%;height:6px;border-radius:3px;outline:none;cursor:pointer;
+  background:linear-gradient(to right,var(--fire) var(--pct,0%),#e2e8f0 var(--pct,0%));
+  touch-action:none;
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:22px;height:22px;border-radius:50%;
+  background:var(--fire);cursor:pointer;
+  border:3px solid #fff;box-shadow:0 2px 8px rgba(224,90,26,.5);
+}
+.sticks{display:flex;justify-content:space-between;font-size:.54rem;color:var(--faint);font-family:var(--mono);margin-top:4px;}
+
+/* Efficiency */
+.ecard{background:linear-gradient(135deg,#f0fdf4,#dcfce7);border:1px solid #86efac;border-radius:9px;padding:11px;text-align:center;}
+.elbl{font-size:.56rem;color:#15803d;font-family:var(--mono);letter-spacing:1px;text-transform:uppercase;}
+.eval{font-size:clamp(1.3rem,3vw,1.8rem);font-weight:700;font-family:var(--mono);color:#15803d;margin:3px 0;}
+.ebar-bg{background:rgba(255,255,255,.5);border-radius:3px;height:6px;overflow:hidden;margin-top:4px;}
+.ebar-fill{height:100%;background:linear-gradient(to right,#22c55e,#16a34a);border-radius:3px;transition:width .5s;}
+.ebtn{
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  width:100%;margin-top:7px;padding:7px 10px;border-radius:7px;
+  background:#fff;border:1px solid #86efac;color:#15803d;
+  font-size:clamp(.61rem,1.3vw,.7rem);font-weight:600;cursor:pointer;font-family:inherit;transition:all .15s;
+}
+.ebtn:hover{background:#f0fdf4;border-color:#4ade80;}
+
+/* viewport controls */
+.vpc{position:absolute;top:8px;right:8px;display:flex;flex-direction:column;gap:6px;z-index:8;}
+.vb{
+  width:52px;border-radius:8px;
+  background:var(--surf);border:1px solid var(--brd);box-shadow:var(--sh);
+  cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:5px 4px 4px;gap:2px;
+  color:var(--muted);transition:all .15s;position:relative;
+}
+.vb:hover{border-color:#c8d3e0;color:var(--text);box-shadow:var(--sh-lg);}
+.vb.on{background:#eff6ff;border-color:#93c5fd;color:#2563eb;}
+.vb-icon{font-size:15px;font-weight:700;line-height:1;}
+.vb-lbl{font-size:.46rem;font-family:var(--mono);font-weight:600;letter-spacing:.3px;text-transform:uppercase;line-height:1;opacity:.75;}
+.vtip{display:none;} /* hidden — label replaces tooltip */
+
+/* message box */
+#msgBox{
+  flex-shrink:0;display:flex;align-items:flex-start;gap:10px;
+  padding:10px 14px;background:var(--surf);border-top:1px solid var(--brd);
+}
+.msg-emoji{font-size:clamp(1.3rem,3vw,1.7rem);line-height:1;flex-shrink:0;margin-top:2px;}
+.msg-text{flex:1;min-width:0;}
+.msg-title{font-size:clamp(.72rem,1.8vw,.85rem);font-weight:700;line-height:1.3;margin-bottom:2px;overflow-wrap:break-word;}
+.msg-body{font-size:clamp(.62rem,1.4vw,.73rem);color:var(--muted);line-height:1.5;overflow-wrap:break-word;}
+.msg-badge{font-family:var(--mono);font-size:clamp(.52rem,1.1vw,.59rem);padding:3px 8px;border-radius:4px;font-weight:700;flex-shrink:0;align-self:flex-start;border:1px solid;white-space:nowrap;margin-top:2px;}
+
+/* modal */
+.mo{position:fixed;inset:0;background:rgba(15,23,42,.45);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;z-index:1000;padding:clamp(10px,3vw,20px);opacity:0;pointer-events:none;transition:opacity .2s;}
+.mo.open{opacity:1;pointer-events:all;}
+.md{background:#fff;border-radius:14px;padding:clamp(14px,3vw,22px);width:min(420px,100%);max-height:85vh;overflow-y:auto;box-shadow:var(--sh-lg);transform:scale(.95) translateY(8px);transition:transform .2s;}
+.mo.open .md{transform:scale(1) translateY(0);}
+.mhd{display:flex;align-items:center;justify-content:space-between;margin-bottom:13px;gap:8px;}
+.mtt{font-size:clamp(.82rem,2vw,.95rem);font-weight:700;}
+.mcl{width:27px;height:27px;border-radius:7px;background:var(--bg);border:1px solid var(--brd);cursor:pointer;font-size:12px;color:var(--muted);display:flex;align-items:center;justify-content:center;transition:all .15s;flex-shrink:0;}
+.mcl:hover{background:#fee2e2;border-color:#fca5a5;color:#dc2626;}
+.cb2{background:var(--bg);border-radius:8px;padding:11px;margin-bottom:8px;border:1px solid var(--brd);}
+.ct{font-size:.62rem;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);margin-bottom:6px;font-family:var(--mono);}
+.cr2{display:flex;justify-content:space-between;align-items:flex-start;padding:4px 0;border-bottom:1px dashed var(--brd);font-size:clamp(.65rem,1.4vw,.74rem);gap:8px;flex-wrap:wrap;}
+.cr2:last-child{border-bottom:none;}
+.ck{color:var(--muted);}
+.cv{font-family:var(--mono);font-weight:600;color:var(--text);text-align:right;}
+.cf{font-family:var(--mono);font-size:clamp(.6rem,1.1vw,.7rem);background:#fff;border:1px solid var(--brd);border-radius:6px;padding:9px 11px;margin:5px 0;color:#1e40af;line-height:1.8;white-space:pre-wrap;word-break:break-word;}
+.cres{background:linear-gradient(135deg,#f0fdf4,#dcfce7);border:1px solid #86efac;border-radius:9px;padding:12px;text-align:center;margin-top:3px;}
+.crl{font-size:.57rem;color:#15803d;font-family:var(--mono);letter-spacing:1px;}
+.crv{font-size:clamp(1.3rem,3vw,1.75rem);font-weight:700;font-family:var(--mono);color:#15803d;}
+
+/* Flow overlay */
+#flowOverlay{
+  position:absolute;inset:0;pointer-events:none;z-index:6;
+  overflow:visible;
+}
+
+.flow-particle{
+  r:5;
+  filter:drop-shadow(0 0 4px currentColor);
+}
+
+/* Pipe labels */
+.pipe-label{
+  position:absolute;pointer-events:none;
+  font-family:var(--mono);font-size:clamp(.55rem,1.2vw,.65rem);font-weight:700;
+  padding:3px 8px;border-radius:10px;border:1px solid;white-space:nowrap;
+  backdrop-filter:blur(6px);box-shadow:var(--sh);
+  opacity:0;transition:opacity .4s;
+}
+.pipe-label.show{opacity:1;}
+
+/* Step badges — now embedded inside label cards, no overlap */
+.sbadge-inline{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:22px;height:22px;border-radius:50%;
+  font-weight:800;font-size:.72rem;color:#fff;
+  box-shadow:0 2px 8px rgba(0,0,0,.25);
+  flex-shrink:0;
+}
+.sbadge-inline.pulse{animation:sbPulse 1.4s ease infinite;}
+@keyframes sbPulse{
+  0%,100%{transform:scale(1);box-shadow:0 2px 8px rgba(0,0,0,.25);}
+  50%{transform:scale(1.3);box-shadow:0 4px 16px rgba(0,0,0,.35);}
+}
+
+/* Component label bubbles */
+.comp-lbl{
+  position:absolute;pointer-events:auto;cursor:pointer;z-index:8;
+}
+.comp-lbl .cli{
+  background:rgba(255,255,255,.97);border:1.5px solid var(--brd);
+  border-radius:8px;padding:6px 11px;font-size:clamp(.6rem,1.3vw,.68rem);
+  font-weight:600;white-space:nowrap;backdrop-filter:blur(8px);
+  box-shadow:var(--sh);transition:all .18s;
+}
+.comp-lbl.sel .cli{border-color:#f59e0b;box-shadow:0 0 0 3px rgba(245,158,11,.22),var(--sh);background:#fffbeb;}
+.comp-lbl:hover .cli{transform:scale(1.04);box-shadow:var(--sh-lg);}
+/* Header row: badge + name side by side */
+.cln-row{display:flex;align-items:center;gap:6px;margin-bottom:4px;}
+.cln{color:var(--text);}
+.cld{color:var(--muted);font-family:var(--mono);font-size:.58rem;margin-bottom:2px;}
+.clc{font-family:var(--mono);font-size:.51rem;font-weight:700;padding:1px 4px;border-radius:3px;display:inline-block;}
+.clc.up{color:#16a34a;background:#f0fdf4;}
+.clc.down{color:#dc2626;background:#fff5f5;}
+.clc.same{color:#64748b;background:#f8fafc;}
+
+/* Click-me pulse ring on component labels */
+.click-ring{
+  position:absolute;inset:-8px;border-radius:12px;
+  border:2.5px solid #f59e0b;pointer-events:none;
+  animation:clickRing 1.6s ease infinite;
+}
+@keyframes clickRing{
+  0%,100%{opacity:.9;transform:scale(1);}
+  50%{opacity:.3;transform:scale(1.12);}
+}
+
+/* Flow legend */
+#flowLegend{
+  position:absolute;top:8px;left:8px;z-index:9;
+  background:rgba(255,255,255,.97);border:1px solid var(--brd);
+  border-radius:9px;padding:8px 11px;backdrop-filter:blur(10px);box-shadow:var(--sh);
+}
+.fl-head{font-size:.54rem;font-family:var(--mono);color:var(--faint);letter-spacing:1px;text-transform:uppercase;margin-bottom:6px;font-weight:700;}
+.fl-row{display:flex;align-items:center;gap:6px;margin-bottom:4px;}
+.fl-row:last-child{margin-bottom:0;}
+.fl-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.fl-name{font-size:.6rem;font-weight:700;font-family:var(--mono);}
+.fl-arr{font-size:.58rem;color:var(--muted);}
+
+/* SVG connector lines */
+#connSvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:5;}
+
+/* ══════════════════════════════════════════════════════
+   GUIDED TOUR SYSTEM
+══════════════════════════════════════════════════════ */
+
+/* Tour popup card */
+#tourCard{
+  position:fixed;z-index:200;
+  background:#fff;border-radius:14px;
+  padding:18px 20px;
+  width:clamp(240px,38vw,320px);
+  box-shadow:0 8px 40px rgba(0,0,0,.22);
+  border:2px solid #e05a1a;
+  transition:opacity .3s, transform .3s;
+}
+#tourCard.hidden{opacity:0;pointer-events:none;transform:scale(.92);}
+.tc-step{font-size:.58rem;font-family:var(--mono);color:#e05a1a;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:6px;}
+.tc-title{font-size:clamp(.88rem,2vw,1.05rem);font-weight:800;margin-bottom:7px;line-height:1.3;}
+.tc-body{font-size:clamp(.68rem,1.5vw,.78rem);color:var(--muted);line-height:1.6;margin-bottom:14px;}
+.tc-actions{display:flex;gap:8px;align-items:center;}
+.tc-btn{
+  padding:8px 16px;border-radius:8px;font-size:.75rem;font-weight:700;cursor:pointer;
+  border:none;font-family:inherit;transition:all .15s;flex:1;text-align:center;
+}
+.tc-btn-primary{background:linear-gradient(135deg,#e05a1a,#f97316);color:#fff;box-shadow:0 2px 10px rgba(224,90,26,.35);}
+.tc-btn-primary:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(224,90,26,.45);}
+.tc-btn-skip{background:var(--bg);color:var(--muted);border:1px solid var(--brd);}
+.tc-btn-skip:hover{background:#e2e8f0;}
+.tc-dots{display:flex;gap:5px;margin-left:auto;}
+.tc-dot{width:7px;height:7px;border-radius:50%;background:var(--brd);transition:background .2s;}
+.tc-dot.on{background:#e05a1a;}
+
+/* Highlight pulse on any element during tour */
+.tour-highlight{
+  animation:tourGlow 1.2s ease infinite !important;
+  position:relative;z-index:190 !important;
+}
+@keyframes tourGlow{
+  0%,100%{box-shadow:0 0 0 0 rgba(224,90,26,0);}
+  50%{box-shadow:0 0 0 8px rgba(224,90,26,.35);}
+}
+
+/* Slider "START HERE" bouncing badge */
+#startBadge{
+  display:flex;align-items:center;gap:7px;
+  background:linear-gradient(135deg,#fff7ed,#ffedd5);
+  border:2px solid #fb923c;border-radius:10px;
+  padding:8px 12px;margin-top:9px;
+  font-size:clamp(.65rem,1.4vw,.73rem);font-weight:700;color:#c2410c;
+  animation:startBounce 1s ease infinite;
+  cursor:pointer;
+}
+#startBadge.gone{display:none;}
+@keyframes startBounce{
+  0%,100%{transform:translateX(0);}
+  40%{transform:translateX(7px);}
+}
+/* FIX: Use a pure CSS arrow (no Unicode text glyph) */
+.start-arrow{
+  display:inline-block;
+  width:0;height:0;
+  border-top:6px solid transparent;
+  border-bottom:6px solid transparent;
+  border-left:9px solid #c2410c;
+  animation:startArrow .6s ease infinite alternate;
+  flex-shrink:0;
+}
+@keyframes startArrow{from{transform:translateX(0);}to{transform:translateX(5px);}}
+
+/* Canvas event display */
+#liveEvent{
+  position:absolute;left:50%;transform:translateX(-50%);
+  bottom:14px;z-index:9;
+  background:rgba(255,255,255,.97);border-radius:24px;
+  padding:7px 18px;border:2px solid var(--brd);
+  font-size:clamp(.66rem,1.5vw,.77rem);font-weight:700;
+  box-shadow:var(--sh-lg);
+  white-space:nowrap;max-width:90%;
+  opacity:0;transition:opacity .3s;
+  pointer-events:none;
+}
+#liveEvent.show{opacity:1;}
+
+/* Live numbers on canvas */
+#liveNums{
+  position:absolute;bottom:14px;right:10px;z-index:9;
+  background:rgba(255,255,255,.97);border-radius:9px;
+  border:1px solid var(--brd);padding:8px 11px;
+  box-shadow:var(--sh);
+  font-size:clamp(.58rem,1.2vw,.66rem);
+  min-width:130px;
+}
+.ln-title{font-size:.55rem;font-family:var(--mono);color:var(--faint);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;font-weight:700;}
+.ln-row{display:flex;align-items:center;gap:6px;padding:2px 0;font-size:clamp(.58rem,1.1vw,.64rem);}
+.ln-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;}
+.ln-val{font-family:var(--mono);font-weight:700;margin-left:auto;font-size:.62rem;}
+
+@media(max-width:600px){
+  .hchips,.logo-sub{display:none;}
+  .vb{width:42px;}
+  .vb-lbl{font-size:.42rem;}
+  #liveNums{display:none;}
+  #flowLegend .fl-arr{display:none;}
+  #tourCard{width:calc(100vw - 24px);}
+}
+@media(max-width:400px){
+  #flowLegend{display:none;}
+  .comp-lbl{display:none;}
+}
+</style>
+</head>
+<body>
+<div id="hdr">
+  <div class="logo">
+    <div class="logo-icon">🔥</div>
+    <div>
+      <div class="logo-text">Rankine Cycle </div>
+      <div class="logo-sub">THERMAL POWER PLANT · 3D INTERACTIVE</div>
+    </div>
+  </div>
+  <div class="hchips" style="display:flex;gap:6px;">
+    <span style="padding:2px 9px;border-radius:20px;font-size:.6rem;font-family:var(--mono);border:1px solid;font-weight:600;color:#c0390a;border-color:#f4a88a;background:#fff5f0;">HP Steam</span>
+    <span style="padding:2px 9px;border-radius:20px;font-size:.6rem;font-family:var(--mono);border:1px solid;font-weight:600;color:#0e6fa0;border-color:#a0cfe8;background:#f0f8ff;">LP Steam</span>
+    <span style="padding:2px 9px;border-radius:20px;font-size:.6rem;font-family:var(--mono);border:1px solid;font-weight:600;color:#15803d;border-color:#86efac;background:#f0fdf4;">Feedwater</span>
+  </div>
+</div>
+
+<div id="appWrap">
+  <div id="leftCol">
+    <div id="cvWrap">
+      <canvas id="threeCanvas"></canvas>
+
+      <!-- viewport controls -->
+      <div class="vpc">
+        <div class="vb" id="btnZoomIn"><span class="vb-icon">+</span><span class="vb-lbl">Zoom In</span></div>
+        <div class="vb" id="btnZoomOut"><span class="vb-icon">−</span><span class="vb-lbl">Zoom Out</span></div>
+        <div class="vb" id="btnRotate"><span class="vb-icon">↻</span><span class="vb-lbl">Rotate</span></div>
+        <div class="vb" id="btnReset"><span class="vb-icon">⊙</span><span class="vb-lbl">Reset</span></div>
+      </div>
+
+      <!-- Flow legend top-left -->
+      <div id="flowLegend">
+        <div class="fl-head">Flow Direction</div>
+        <div class="fl-row"><span class="fl-dot" style="background:#ff3300"></span><span class="fl-name" style="color:#cc2200">HP Steam</span><span class="fl-arr">Boiler → Turbine</span></div>
+        <div class="fl-row"><span class="fl-dot" style="background:#0088ff"></span><span class="fl-name" style="color:#0055aa">LP Steam</span><span class="fl-arr">Turbine → Condenser</span></div>
+        <div class="fl-row"><span class="fl-dot" style="background:#00bbdd"></span><span class="fl-name" style="color:#007799">Condensate</span><span class="fl-arr">Condenser → Pump</span></div>
+        <div class="fl-row"><span class="fl-dot" style="background:#00cc55"></span><span class="fl-name" style="color:#116622">Feedwater</span><span class="fl-arr">Pump → Boiler</span></div>
+      </div>
+
+      <!-- SVG for connector lines and PARTICLE FLOW -->
+      <svg id="connSvg" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <path id="pathHP"   fill="none"/>
+          <path id="pathLP"   fill="none"/>
+          <path id="pathCond" fill="none"/>
+          <path id="pathFeed" fill="none"/>
+        </defs>
+        <line id="conn-boiler"    stroke="#c2410c" stroke-width="1.5" stroke-dasharray="4,3" opacity=".5"/>
+        <line id="conn-turbine"   stroke="#2563eb" stroke-width="1.5" stroke-dasharray="4,3" opacity=".5"/>
+        <line id="conn-condenser" stroke="#0891b2" stroke-width="1.5" stroke-dasharray="4,3" opacity=".5"/>
+        <line id="conn-pump"      stroke="#15803d" stroke-width="1.5" stroke-dasharray="4,3" opacity=".5"/>
+        <path id="pipeHP"   stroke="#ff3300" stroke-width="6"  fill="none" stroke-linecap="round" opacity=".35"/>
+        <path id="pipeLP"   stroke="#0088ff" stroke-width="6"  fill="none" stroke-linecap="round" opacity=".35"/>
+        <path id="pipeCond" stroke="#00bbdd" stroke-width="4"  fill="none" stroke-linecap="round" opacity=".35"/>
+        <path id="pipeFeed" stroke="#00cc55" stroke-width="4"  fill="none" stroke-linecap="round" opacity=".35"/>
+        <g id="arrowsHP"   fill="#ff3300" opacity=".9"></g>
+        <g id="arrowsLP"   fill="#0088ff" opacity=".9"></g>
+        <g id="arrowsCond" fill="#00bbdd" opacity=".9"></g>
+        <g id="arrowsFeed" fill="#00cc55" opacity=".9"></g>
+        <g id="particlesHP"  ></g>
+        <g id="particlesLP"  ></g>
+        <g id="particlesCond"></g>
+        <g id="particlesFeed"></g>
+      </svg>
+
+      <!-- Step badges are now embedded inside each comp-lbl card (no overlap) -->
+
+      <!-- Component labels with inline step badges -->
+      <div class="comp-lbl sel" id="lbl-boiler">
+        <div class="click-ring" id="ring-boiler"></div>
+        <div class="cli">
+          <div class="cln-row">
+            <span class="sbadge-inline pulse" id="sb-boiler" style="background:#e05a1a">①</span>
+            <span class="cln">🔥 Boiler</span>
+          </div>
+          <div class="cld" id="ld-boiler">—</div>
+          <div class="clc same" id="lc-boiler">→ initial</div>
+        </div>
+      </div>
+      <div class="comp-lbl" id="lbl-turbine">
+        <div class="cli">
+          <div class="cln-row">
+            <span class="sbadge-inline" id="sb-turbine" style="background:#2563eb">②</span>
+            <span class="cln">⚙️ Turbine</span>
+          </div>
+          <div class="cld" id="ld-turbine">—</div>
+          <div class="clc same" id="lc-turbine">→ initial</div>
+        </div>
+      </div>
+      <div class="comp-lbl" id="lbl-condenser">
+        <div class="cli">
+          <div class="cln-row">
+            <span class="sbadge-inline" id="sb-condenser" style="background:#0891b2">③</span>
+            <span class="cln">❄️ Condenser</span>
+          </div>
+          <div class="cld" id="ld-condenser">—</div>
+          <div class="clc same" id="lc-condenser">→ constant</div>
+        </div>
+      </div>
+      <div class="comp-lbl" id="lbl-pump">
+        <div class="cli">
+          <div class="cln-row">
+            <span class="sbadge-inline" id="sb-pump" style="background:#15803d">④</span>
+            <span class="cln">💧 Pump</span>
+          </div>
+          <div class="cld" id="ld-pump">—</div>
+          <div class="clc same" id="lc-pump">→ initial</div>
+        </div>
+      </div>
+
+      <!-- What's happening now (bottom centre) -->
+      <div id="liveEvent"><span id="leEmoji">🔥</span> <span id="leText">—</span></div>
+
+      <!-- Live numbers (bottom right) -->
+      <div id="liveNums">
+        <div class="ln-title">⚡ Live Values</div>
+        <div class="ln-row"><span class="ln-dot" style="background:#e05a1a"></span><span>① Boiler</span><span class="ln-val" id="ln-bt" style="color:#c2410c">—°C</span></div>
+        <div class="ln-row"><span class="ln-dot" style="background:#2563eb"></span><span>② Turbine</span><span class="ln-val" id="ln-tt" style="color:#2563eb">—°C</span></div>
+        <div class="ln-row"><span class="ln-dot" style="background:#0891b2"></span><span>③ Condenser</span><span class="ln-val" id="ln-ct" style="color:#0891b2">42°C</span></div>
+        <div class="ln-row"><span class="ln-dot" style="background:#15803d"></span><span>④ Pump</span><span class="ln-val" id="ln-pt" style="color:#15803d">48°C</span></div>
+        <div class="ln-row" style="border-top:1px solid var(--brd);margin-top:4px;padding-top:4px;">
+          <span style="font-weight:600;color:#15803d">Efficiency</span>
+          <span class="ln-val" id="ln-eff" style="color:#15803d">—%</span>
+        </div>
+      </div>
+
+      <!-- FIX: tourArrow div REMOVED entirely — was causing black Unicode arrow glyphs -->
+
+    </div><!-- /cvWrap -->
+
+    <!-- Message box -->
+    <div id="msgBox">
+      <div class="msg-emoji" id="msgEmoji">🌡️</div>
+      <div class="msg-text">
+        <div class="msg-title" id="msgTitle" style="color:#1e293b">👋 Welcome! Follow the guided tour to understand the Rankine Cycle</div>
+        <div class="msg-body" id="msgBody">A real thermal power plant turns heat into electricity. Steam flows through 4 key components in a loop — the tour will show you each one!</div>
+      </div>
+      <div class="msg-badge" id="msgBadge" style="background:#f0f9ff;color:#0e6fa0;border-color:#93c5fd">TOUR</div>
+    </div>
+  </div><!-- /leftCol -->
+
+  <!-- RIGHT PANEL -->
+  <div id="pnl">
+    <div class="ps">
+      <div class="sl">Selected Component</div>
+      <div class="cc">
+        <div class="cn" id="panelName">🔥 Boiler</div>
+        <div class="cst">
+          <div class="sb"><div class="sbl">TEMP</div><div class="sbv" id="panelTemp" style="color:#c2410c">—°C</div></div>
+          <div class="sb"><div class="sbl">PRESSURE</div><div class="sbv" id="panelPress" style="color:#0e6fa0">— kPa</div></div>
+        </div>
+        <div class="cdesc" id="panelDesc">The <strong>Boiler</strong> burns fuel to turn water into high-pressure steam. Higher pressure = hotter steam = more energy for the turbine.</div>
+      </div>
+    </div>
+
+    <div class="ps" id="sliderSection">
+      <div class="sl">Boiler Pressure Control</div>
+      <div class="sr">
+        <span class="sti">🔧 Steam Pressure</span>
+        <span class="sv" id="pressDisp">4.0 MPa</span>
+      </div>
+      <input type="range" id="pressSlider" min="4" max="20" step="0.2" value="4">
+      <div class="sticks"><span>4</span><span>8</span><span>12</span><span>16</span><span>20 MPa</span></div>
+      <div id="startBadge">
+        <!-- FIX: CSS triangle instead of Unicode arrow character -->
+        <span class="start-arrow"></span>
+        <span>START HERE — drag this slider!</span>
+      </div>
+    </div>
+
+    <div class="ps">
+      <div class="sl">Thermal Efficiency</div>
+      <div class="ecard">
+        <div class="elbl">Cycle Efficiency</div>
+        <div class="eval" id="effVal">27.0%</div>
+        <div class="ebar-bg"><div class="ebar-fill" id="effBar" style="width:0%"></div></div>
+      </div>
+      <button class="ebtn" id="effCalcBtn">🧮 Show Calculations</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="mo" id="modalOvl">
+  <div class="md">
+    <div class="mhd">
+      <div class="mtt">🧮 Thermal Efficiency Calculations</div>
+      <button class="mcl" id="modalClose">✕</button>
+    </div>
+    <div id="modalContent"></div>
+  </div>
+</div>
+
+<!-- TOUR CARD (outside appWrap, uses fixed positioning) -->
+<div id="tourCard" class="hidden">
+  <div class="tc-step" id="tcStep">STEP 1 OF 6</div>
+  <div class="tc-title" id="tcTitle">Title</div>
+  <div class="tc-body" id="tcBody">Body text</div>
+  <div class="tc-actions">
+    <button class="tc-btn tc-btn-skip" id="tcSkip">Skip Tour</button>
+    <button class="tc-btn tc-btn-primary" id="tcNext">Next →</button>
+    <div class="tc-dots" id="tcDots"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+/* ════════════════════════════════════════════
+   LAYOUT
+════════════════════════════════════════════ */
+const hdr     = document.getElementById('hdr');
+const appWrap = document.getElementById('appWrap');
+const cvWrap  = document.getElementById('cvWrap');
+const msgBox  = document.getElementById('msgBox');
+const pnl     = document.getElementById('pnl');
+
+function applyLayout(){
+  const W = window.innerWidth, H = window.innerHeight;
+  const hH = hdr.offsetHeight || 52;
+  const avail = Math.max(200, H - hH);
+  if(W >= 900){
+    document.body.style.overflow = 'hidden';
+    appWrap.style.cssText = `flex-direction:row;height:${avail}px;overflow:hidden;`;
+    const pW = W >= 1200 ? 280 : 240;
+    pnl.style.cssText = `width:${pW}px;height:${avail}px;overflow-y:auto;border-left:1px solid var(--brd);border-top:'';`;
+    const msgH = 84;
+    msgBox.style.cssText = `flex-shrink:0;height:${msgH}px;overflow:hidden;`;
+    cvWrap.style.cssText = `height:${avail - msgH}px;`;
+  } else {
+    document.body.style.overflow = 'auto';
+    appWrap.style.cssText = `flex-direction:column;height:auto;overflow:visible;`;
+    pnl.style.cssText = `width:100%;height:auto;overflow-y:visible;border-left:none;border-top:1px solid var(--brd);`;
+    msgBox.style.cssText = `flex-shrink:0;height:auto;overflow:visible;`;
+    const cvH = Math.max(180, Math.round(W * 0.56));
+    cvWrap.style.cssText = `height:${cvH}px;`;
+  }
+}
+applyLayout();
+
+function cvSize(){
+  const r = cvWrap.getBoundingClientRect();
+  const w = r.width  || Math.max(100, window.innerWidth  - (window.innerWidth >= 900 ? 280 : 0));
+  const h = r.height || Math.max(200, window.innerHeight - 52 - (window.innerWidth >= 900 ? 84 : 0));
+  return { W: Math.max(50, w), H: Math.max(50, h) };
+}
+
+/* ════════════════════════════════════════════
+   THERMO MODEL
+════════════════════════════════════════════ */
+function computeCycle(p){
+  let Tsat = 179.9 + 35*Math.log10(p*10);
+  Tsat = Math.min(374, Math.max(150, Tsat));
+  const Tc_K = 315.15, Th_K = Tsat+25+273.15;
+  const carnot = 1 - Tc_K/Th_K;
+  const eff = Math.min(0.47, Math.max(0.27, carnot*0.88));
+  return {
+    boiler:    { temp:Math.round(Tsat+25),  pressure:Math.round(p*1000) },
+    turbine:   { temp:Math.round(Tsat-160), pressure:Math.round(p*80)   },
+    condenser: { temp:42,                   pressure:8                   },
+    pump:      { temp:48,                   pressure:Math.round(p*1000)  },
+    eff, Tsat, Th_K, Tc_K, carnot, p
+  };
+}
+
+/* ════════════════════════════════════════════
+   THREE.JS SCENE
+════════════════════════════════════════════ */
+const canvas = document.getElementById('threeCanvas');
+let renderer, scene, camera;
+let boilerBodyMat, boilerPL, flameMat1, flameMat2, flame1, flame2;
+let turbineHousing, bladeGrp, condBody, pumpBody, fanTorus, boilerBody;
+let smokeGeo, smokeMat, smokeTs, smokeOff;
+const CAM = {x:1.5,y:5.5,z:13};
+let autoRotate=false, rotAngle=0, camDist=13;
+let W=0, H=0, currentP=4;
+
+function initThree(){
+  const sz = cvSize(); W = sz.W; H = sz.H;
+  renderer = new THREE.WebGLRenderer({canvas, antialias:true, powerPreference:'high-performance'});
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(W, H);
+  renderer.shadowMap.enabled = false;
+  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.setClearColor(0xdce8f4);
+  scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(0xdce8f4, 28, 52);
+  camera = new THREE.PerspectiveCamera(46, W/H, 0.1, 200);
+  camera.position.set(CAM.x, CAM.y, CAM.z);
+  camera.lookAt(1.5, 1, 0);
+
+  scene.add(new THREE.AmbientLight(0xd0dded, 0.75));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.5);
+  sun.position.set(8,15,10); scene.add(sun);
+  const fill = new THREE.DirectionalLight(0xc8d8f0, 0.55);
+  fill.position.set(-6,4,-4); scene.add(fill);
+  boilerPL = new THREE.PointLight(0xff6600, 1.8, 9);
+  boilerPL.position.set(-6,2,0); scene.add(boilerPL);
+  const cPL2=new THREE.PointLight(0x44aaff,0.6,6); cPL2.position.set(7,1.5,0); scene.add(cPL2);
+
+  const plat = new THREE.Mesh(new THREE.BoxGeometry(24,.3,8),
+    new THREE.MeshPhongMaterial({color:0xbccedd,shininess:5,emissive:0x000000}));
+  plat.position.set(1,-.15,0); scene.add(plat);
+  const grd2=new THREE.GridHelper(26,26,0xa0b8cc,0xb8ccd8); grd2.position.y=.01; scene.add(grd2);
+
+  function mat(c,sh=40,ec=0,ei=0.12){
+    return new THREE.MeshPhongMaterial({color:c,shininess:sh,emissive:ec||c,emissiveIntensity:ei,specular:0x444444});
+  }
+  function add(geo,M,px,py,pz,rx=0,ry=0,rz=0){
+    const o=new THREE.Mesh(geo,M); o.position.set(px,py,pz); o.rotation.set(rx,ry,rz); scene.add(o); return o;
+  }
+  boilerBodyMat = mat(0xc03010,25,0xff3300,0.12);
+  boilerBody = add(new THREE.CylinderGeometry(1.1,1.2,2.8,24), boilerBodyMat, -6,1.4,0);
+  add(new THREE.SphereGeometry(1.1,24,12,0,Math.PI*2,0,Math.PI/2), mat(0xd04010,25,0xff4400,0.10), -6,2.8,0);
+  add(new THREE.CylinderGeometry(.22,.28,1.8,12), mat(0x445566,15,0,0), -6,4.2,0);
+  for(const y of [1,2.2]) add(new THREE.TorusGeometry(1.2,.07,8,32), mat(0x8899aa,50,0,0), -6,y,0,Math.PI/2);
+  flameMat1 = mat(0xffaa00,5,0xffcc00,0.9);
+  flameMat2 = mat(0xff6600,5,0xff7700,1.1);
+  flame1 = add(new THREE.ConeGeometry(.35,.9,8), flameMat1, -6,.45,.3);
+  flame2 = add(new THREE.ConeGeometry(.25,.7,8), flameMat2, -5.7,.35,-.2);
+
+  turbineHousing = add(new THREE.CylinderGeometry(.85,.85,2,24), mat(0x2a5a8a,60,0x1a4a7a,0.1), 1,1,0,0,0,Math.PI/2);
+  add(new THREE.CylinderGeometry(.1,.1,2.8,12), mat(0xaabbcc,70,0,0), 1,1,0,0,0,Math.PI/2);
+  add(new THREE.BoxGeometry(1,.9,.9), mat(0x2a4a2a,15,0,0), 2.3,1,0);
+  add(new THREE.BoxGeometry(.3,.3,.96), mat(0xffdd00,40,0xffdd00,0.5), 2.3,1.2,0);
+  bladeGrp = new THREE.Group(); bladeGrp.position.set(1,1,0);
+  for(let i=0;i<7;i++){
+    const b=new THREE.Mesh(new THREE.BoxGeometry(.08,.5,.18),mat(0x5a9abf,65,0,0));
+    b.position.set(0,.5,0); b.rotation.x=(Math.PI*2/7)*i; bladeGrp.add(b);
+  }
+  scene.add(bladeGrp);
+
+  condBody = add(new THREE.BoxGeometry(2.2,1.8,1.6), mat(0x1a5a7a,35,0x0a3a5a,0.08), 7,.9,0);
+  for(let i=0;i<7;i++) add(new THREE.BoxGeometry(2.3,.06,1.7), mat(0x3a9abb,45,0,0), 7,.3+i*.25,0);
+  add(new THREE.CylinderGeometry(.12,.12,.6,8), mat(0x5588aa,40,0,0), 6.6,-.3,0);
+  add(new THREE.CylinderGeometry(.12,.12,.6,8), mat(0x5588aa,40,0,0), 7.4,-.3,0);
+  add(new THREE.BoxGeometry(2.3,.12,1.7), mat(0x33aacc,55,0x1188bb,0.12), 7,1.86,0);
+
+  pumpBody = add(new THREE.CylinderGeometry(.6,.65,1.2,16), mat(0x3a5570,45,0x1a3550,0.08), 4,.6,0);
+  add(new THREE.CylinderGeometry(.35,.35,.8,12), mat(0x334455,20,0,0), 4,1.6,0);
+  fanTorus = add(new THREE.TorusGeometry(.4,.08,8,24), mat(0x4488aa,60,0,0), 4,1.6,0,Math.PI/2);
+
+  // Smoke
+  smokeGeo = new THREE.BufferGeometry();
+  smokeGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(28*3),3));
+  smokeMat = new THREE.PointsMaterial({color:0x8899aa,size:.22,transparent:true,opacity:.18,depthWrite:false});
+  scene.add(new THREE.Points(smokeGeo, smokeMat));
+  smokeTs  = Array.from({length:28},(_,i)=>i/28);
+  smokeOff = Array.from({length:28},()=>({x:(Math.random()-.5)*.3,z:(Math.random()-.5)*.3}));
+
+  // Raycaster
+  const ray=new THREE.Raycaster(), mouse=new THREE.Vector2();
+  const tgts=[{mesh:boilerBody,id:'boiler'},{mesh:turbineHousing,id:'turbine'},{mesh:condBody,id:'condenser'},{mesh:pumpBody,id:'pump'}];
+  function pick(e){
+    const r=canvas.getBoundingClientRect();
+    const cx=e.touches?e.touches[0].clientX:e.clientX;
+    const cy=e.touches?e.touches[0].clientY:e.clientY;
+    mouse.set(((cx-r.left)/W)*2-1,-((cy-r.top)/H)*2+1);
+    ray.setFromCamera(mouse,camera);
+    return ray.intersectObjects(tgts.map(t=>t.mesh));
+  }
+  canvas.addEventListener('mousemove',e=>{canvas.style.cursor=pick(e).length?'pointer':'default';});
+  canvas.addEventListener('click',e=>{const h=pick(e);if(h.length){const t=tgts.find(t=>t.mesh===h[0].object);if(t)selectComp(t.id);}});
+
+  startAnimation();
+}
+
+/* ════════════════════════════════════════════
+   3D WORLD POSITIONS for projection
+════════════════════════════════════════════ */
+const LBL_WORLD = {
+  boiler:    new THREE.Vector3(-6,1.4,0),
+  turbine:   new THREE.Vector3(1,1.0,0),
+  condenser: new THREE.Vector3(7,0.9,0),
+  pump:      new THREE.Vector3(4,0.6,0)
+};
+
+const V3 = (x,y,z)=>new THREE.Vector3(x,y,z);
+const PIPE_CURVES = {
+  HP:   new THREE.CatmullRomCurve3([V3(-4.8,2.4,0),V3(-3.5,3.2,0),V3(-1.5,3.2,0),V3(0,2.2,0),V3(0,1,0)]),
+  LP:   new THREE.CatmullRomCurve3([V3(2,1,0),V3(3.5,1,0),V3(5,1.8,0),V3(5.9,1.8,0)]),
+  Cond: new THREE.CatmullRomCurve3([V3(7,0,0),V3(6,-.3,0),V3(4.8,-.3,0),V3(4,0,0)]),
+  Feed: new THREE.CatmullRomCurve3([V3(4,1.2,0),V3(2.5,1.5,.6),V3(0,1.5,.6),V3(-3,1.5,.3),V3(-4.9,1.4,0)])
+};
+
+/* Project 3D → 2D screen coords */
+function proj3D(v3){
+  if(!camera) return {x:0,y:0,visible:false};
+  const p = v3.clone().project(camera);
+  return { x:(p.x*.5+.5)*W, y:(-p.y*.5+.5)*H, visible: p.z < 1 };
+}
+
+/* Build SVG polyline string from curve */
+function curveToSVGPath(curve, segments=30){
+  const pts = curve.getPoints(segments);
+  return pts.map((p,i)=>{
+    const s = proj3D(new THREE.Vector3(p.x,p.y,p.z));
+    return (i===0?'M':'L')+s.x.toFixed(1)+','+s.y.toFixed(1);
+  }).join(' ');
+}
+
+/* ════════════════════════════════════════════
+   2D SVG PARTICLE SYSTEM
+════════════════════════════════════════════ */
+const PART_DEFS = [
+  { key:'HP',   color:'#ff3300', size:7, count:8,  speed:0.006 },
+  { key:'LP',   color:'#0088ff', size:7, count:6,  speed:0.006 },
+  { key:'Cond', color:'#00bbdd', size:5, count:5,  speed:0.005 },
+  { key:'Feed', color:'#00cc55', size:5, count:7,  speed:0.005 }
+];
+
+const particleState = {};
+PART_DEFS.forEach(def=>{
+  const grp = document.getElementById('particles'+def.key);
+  const ps  = [];
+  for(let i=0;i<def.count;i++){
+    const c = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    c.setAttribute('r', def.size);
+    c.setAttribute('fill', def.color);
+    c.setAttribute('filter', `drop-shadow(0 0 ${def.size-1}px ${def.color})`);
+    grp.appendChild(c);
+    ps.push({ el:c, t: i/def.count });
+  }
+  particleState[def.key] = { ps, def };
+});
+
+function updateParticles(n){
+  PART_DEFS.forEach(def=>{
+    const st  = particleState[def.key];
+    const cur = PIPE_CURVES[def.key];
+    const spd = def.speed * (0.6 + n * 1.8);
+    st.ps.forEach(p=>{
+      p.t = (p.t + spd) % 1;
+      const wp = cur.getPoint(p.t);
+      const sc = proj3D(new THREE.Vector3(wp.x, wp.y, wp.z));
+      p.el.setAttribute('cx', sc.x.toFixed(1));
+      p.el.setAttribute('cy', sc.y.toFixed(1));
+      const sz = def.size * (0.8 + n * 0.5);
+      p.el.setAttribute('r', sz.toFixed(1));
+      p.el.style.opacity = sc.visible ? '1' : '0';
+    });
+  });
+}
+
+/* Draw direction arrow triangles along pipe */
+function drawArrows(groupId, curve, color, count=3){
+  const grp = document.getElementById(groupId);
+  grp.innerHTML = '';
+  for(let i=0;i<count;i++){
+    const t = (i+0.5)/count;
+    const wp  = curve.getPoint(t);
+    const wpt = curve.getPoint(Math.min(t+0.02,1));
+    const s  = proj3D(new THREE.Vector3(wp.x, wp.y, wp.z));
+    const st = proj3D(new THREE.Vector3(wpt.x, wpt.y, wpt.z));
+    const dx = st.x - s.x, dy = st.y - s.y;
+    const ang = Math.atan2(dy, dx) * 180/Math.PI;
+    const tri = document.createElementNS('http://www.w3.org/2000/svg','polygon');
+    const sz = 8;
+    tri.setAttribute('points', `${sz},0 ${-sz*.6},${sz*.5} ${-sz*.6},${-sz*.5}`);
+    tri.setAttribute('fill', color);
+    tri.setAttribute('transform', `translate(${s.x.toFixed(1)},${s.y.toFixed(1)}) rotate(${ang.toFixed(1)})`);
+    tri.setAttribute('opacity','0.85');
+    grp.appendChild(tri);
+  }
+}
+
+/* Update all projected pipe paths each frame */
+function updatePipePaths(){
+  const pipes = [
+    {svgId:'pipeHP',  arrowId:'arrowsHP',  curve:PIPE_CURVES.HP,   color:'#ff3300'},
+    {svgId:'pipeLP',  arrowId:'arrowsLP',  curve:PIPE_CURVES.LP,   color:'#0088ff'},
+    {svgId:'pipeCond',arrowId:'arrowsCond',curve:PIPE_CURVES.Cond, color:'#00bbdd'},
+    {svgId:'pipeFeed',arrowId:'arrowsFeed',curve:PIPE_CURVES.Feed, color:'#00cc55'}
+  ];
+  pipes.forEach(p=>{
+    const d = curveToSVGPath(p.curve);
+    const el = document.getElementById(p.svgId);
+    if(el) el.setAttribute('d', d);
+    drawArrows(p.arrowId, p.curve, p.color);
+  });
+}
+
+/* ════════════════════════════════════════════
+   LABEL POSITIONING + CONNECTOR LINES
+════════════════════════════════════════════ */
+const LABEL_ANCHORS = {
+  boiler:    {fx:0.02, fy:0.50},
+  turbine:   {fx:0.30, fy:0.06},
+  condenser: {fx:0.68, fy:0.06},
+  pump:      {fx:0.50, fy:0.72}
+};
+// SB_OFF removed — step badges are now embedded inside label cards (no overlap)
+
+function positionLabel(id){
+  if(!camera) return;
+  const a  = LABEL_ANCHORS[id];
+  const lx = Math.max(2, Math.min(W-140, a.fx * W));
+  const ly = Math.max(2, Math.min(H-60,  a.fy * H));
+  const el = document.getElementById('lbl-'+id);
+  if(el){ el.style.left=lx+'px'; el.style.top=ly+'px'; }
+
+  const cp = proj3D(LBL_WORLD[id]);
+  const line = document.getElementById('conn-'+id);
+  if(line && el){
+    const lw = el.offsetWidth||120, lh = el.offsetHeight||52;
+    line.setAttribute('x1', Math.round(lx+lw/2));
+    line.setAttribute('y1', Math.round(ly+lh/2));
+    line.setAttribute('x2', Math.round(cp.x));
+    line.setAttribute('y2', Math.round(cp.y));
+  }
+}
+['boiler','turbine','condenser','pump'].forEach(id=>{
+  const el = document.getElementById('lbl-'+id);
+  if(el) el.addEventListener('click',()=>selectComp(id));
+});
+
+/* ════════════════════════════════════════════
+   ANIMATION
+════════════════════════════════════════════ */
+let t=0, animStarted=false;
+function startAnimation(){
+  if(animStarted) return; animStarted=true;
+  (function loop(){
+    requestAnimationFrame(loop); t+=.016;
+    const n = (currentP-4)/16;
+    bladeGrp.rotation.x = t*(1.2+n*5);
+    fanTorus.rotation.y = t*1.8;
+    flame1.scale.y = .9+Math.sin(t*7)*.18+n*.4;
+    flame2.scale.y = .85+Math.sin(t*9+1)*.15+n*.32;
+    boilerPL.intensity = (.5+n*1.8)*(.88+Math.sin(t*6)*.1);
+    boilerBodyMat.emissiveIntensity = .06+n*.5;
+    if(autoRotate){ rotAngle+=.005; camera.position.x=1.5+camDist*.35*Math.sin(rotAngle); camera.position.z=camDist*Math.cos(rotAngle); camera.lookAt(1.5,1,0); }
+    const sa=smokeGeo.attributes.position.array, ss=.012+n*.02;
+    for(let i=0;i<smokeTs.length;i++){
+      smokeTs[i]+=ss*.016; const yy=smokeTs[i]*3.2;
+      sa[i*3]=-6+smokeOff[i].x*(1+smokeTs[i]); sa[i*3+1]=3.5+yy; sa[i*3+2]=smokeOff[i].z*(1+smokeTs[i]);
+      if(yy>3.8) smokeTs[i]=0;
+    }
+    smokeGeo.attributes.position.needsUpdate=true;
+    smokeMat.opacity=.1+n*.2;
+    updatePipePaths();
+    updateParticles(n);
+    ['boiler','turbine','condenser','pump'].forEach(positionLabel);
+    renderer.render(scene, camera);
+  })();
+}
+
+/* ════════════════════════════════════════════
+   CAMERA CONTROLS
+════════════════════════════════════════════ */
+function safeBtn(id,fn){ const el=document.getElementById(id); if(el) el.addEventListener('click',fn); }
+safeBtn('btnZoomIn',()=>{ camDist=Math.max(5.5,camDist-1.5); if(!autoRotate&&camera){camera.position.z=camDist;camera.lookAt(1.5,1,0);} });
+safeBtn('btnZoomOut',()=>{ camDist=Math.min(22,camDist+1.5); if(!autoRotate&&camera){camera.position.z=camDist;camera.lookAt(1.5,1,0);} });
+safeBtn('btnRotate',()=>{
+  autoRotate=!autoRotate;
+  const b=document.getElementById('btnRotate'); if(b) b.classList.toggle('on',autoRotate);
+  if(!autoRotate&&camera){camera.position.set(CAM.x,CAM.y,camDist);camera.lookAt(1.5,1,0);}
+});
+safeBtn('btnReset',()=>{
+  camDist=13; autoRotate=false; rotAngle=0;
+  const b=document.getElementById('btnRotate'); if(b) b.classList.remove('on');
+  if(camera) gsap.to(camera.position,{x:CAM.x,y:CAM.y,z:CAM.z,duration:.6,ease:'power2.out',onUpdate:()=>camera.lookAt(1.5,1,0)});
+});
+
+/* ════════════════════════════════════════════
+   CONTENT DATA
+════════════════════════════════════════════ */
+const COMP_DESC = {
+  boiler:   "The <strong>Boiler</strong> burns fuel to turn water into high-pressure steam. Higher pressure = hotter steam = more energy for the turbine.",
+  turbine:  "The <strong>Turbine</strong> — high-pressure steam pushes the blades, spinning a generator. More pressure = faster spin = more electricity!",
+  condenser:"The <strong>Condenser</strong> cools steam back to liquid water. Its temperature stays nearly <strong>constant</strong> regardless of boiler pressure.",
+  pump:     "The <strong>Pump</strong> pushes liquid water back up to boiler pressure to repeat the cycle. Water is much easier to pump than steam!"
+};
+const NAMES = {boiler:'🔥 Boiler',turbine:'⚙️ Turbine',condenser:'❄️ Condenser',pump:'💧 Pump'};
+
+const MSGS = [
+  { max:6.5,  emoji:"🥱", color:"#2563eb", badge:"LOW",    bc:"#eff6ff", title:"Steam is barely awake!",              body:"Like a sleepy person — cool, slow, barely doing any work. Only about 3 in every 10 units of heat become electricity." },
+  { max:9.5,  emoji:"☕", color:"#7c3aed", badge:"WARMING",bc:"#f5f3ff", title:"Steam is having its morning coffee!", body:"Getting hotter and faster! Watch the particles speed up. About 3.5 in 10 units of heat become electricity." },
+  { max:12.5, emoji:"🏃", color:"#c2410c", badge:"WORKING",bc:"#fff7ed", title:"Steam is working hard!",              body:"This is where most real power stations run! Steam is hot (~330°C) rushing at full speed. Almost 4 in 10 units become electricity!" },
+  { max:15.5, emoji:"🔥", color:"#b45309", badge:"HOT",    bc:"#fffbeb", title:"Steam is on fire — literally!",      body:"Over 380°C! Super dense steam like squeezing more people on the same bus. Modern plants run here. About 4 in 10 units!" },
+  { max:18,   emoji:"🚀", color:"#15803d", badge:"NEAR SC",bc:"#f0fdf4", title:"Water is losing its mind!",          body:"Near the 'critical point' where water can't decide if it's liquid or gas! Nearly 4.4 in 10 units!" },
+  { max:99,   emoji:"🌋", color:"#be123c", badge:"ULTRA",  bc:"#fff1f2", title:"Maximum power — elite territory!",  body:"Ultra-supercritical! Real plants in China run like this. Max particles, max glow. 4.7 in 10 units!" }
+];
+function getMsg(p){ return MSGS.find(m=>p<m.max)||MSGS[MSGS.length-1]; }
+
+/* ════════════════════════════════════════════
+   UI STATE
+════════════════════════════════════════════ */
+let cycleData = computeCycle(4), prevData = null, selId = 'boiler';
+
+function selectComp(id){
+  selId = id;
+  document.querySelectorAll('.comp-lbl').forEach(el=>el.classList.toggle('sel', el.id==='lbl-'+id));
+  document.querySelectorAll('.click-ring').forEach(r=>{ if(r.id!=='ring-boiler') r.style.display='none'; });
+  const ring = document.getElementById('ring-'+id);
+  if(ring) { ring.style.display='block'; setTimeout(()=>{ if(ring) ring.style.display='none'; },2000); }
+  updatePanel();
+  gsap.fromTo(document.getElementById('lbl-'+id),{scale:1.1},{scale:1,duration:.25,ease:'back.out(2)'});
+}
+
+function chgTag(id, cur, prev){
+  if(!prev) return {c:'same',t:'→ init'};
+  const d = cur[id].temp - prev[id].temp;
+  if(Math.abs(d)<1) return {c:'same',t:'→ same'};
+  return d>0 ? {c:'up',t:'↑ +'+Math.abs(Math.round(d))+'°C'} : {c:'down',t:'↓ −'+Math.abs(Math.round(d))+'°C'};
+}
+
+function updatePanel(){
+  const d = cycleData;
+  const data = {boiler:d.boiler,turbine:d.turbine,condenser:d.condenser,pump:d.pump};
+  const el = id => document.getElementById(id);
+  const set = (id,v) => { const e=el(id); if(e) e.textContent=v; };
+  set('panelName', NAMES[selId]);
+  set('panelTemp',  data[selId].temp+'°C');
+  set('panelPress', data[selId].pressure+' kPa');
+  const pd = el('panelDesc'); if(pd) pd.innerHTML = COMP_DESC[selId];
+  const ep = (d.eff*100).toFixed(1);
+  set('effVal', ep+'%');
+  const eb = el('effBar'); if(eb) eb.style.width=(d.eff/0.47*100)+'%';
+  ['boiler','turbine','condenser','pump'].forEach(id=>{
+    set('ld-'+id, data[id].temp+'°C · '+data[id].pressure+' kPa');
+    const ch = chgTag(id, cycleData, prevData);
+    const ce = el('lc-'+id); if(ce){ ce.textContent=ch.t; ce.className='clc '+ch.c; }
+  });
+  set('ln-bt', data.boiler.temp+'°C');
+  set('ln-tt', data.turbine.temp+'°C');
+  set('ln-eff', ep+'%');
+}
+
+let lastMsg = null, liveTimer = null;
+function updateMessage(p){
+  const msg = getMsg(p);
+  if(msg===lastMsg) return; lastMsg=msg;
+  const box = document.getElementById('msgBox');
+  if(!box) return;
+  gsap.to(box,{opacity:0,y:3,duration:.12,onComplete:()=>{
+    const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
+    set('msgEmoji',msg.emoji);
+    const t=document.getElementById('msgTitle'); if(t){t.textContent=msg.title;t.style.color=msg.color;}
+    set('msgBody',msg.body);
+    const b=document.getElementById('msgBadge');
+    if(b){b.textContent=msg.badge;b.style.background=msg.bc;b.style.color=msg.color;b.style.borderColor=msg.color;}
+    gsap.to(box,{opacity:1,y:0,duration:.2,ease:'power2.out'});
+  }});
+  const le=document.getElementById('liveEvent');
+  const ee=document.getElementById('leEmoji');
+  const et=document.getElementById('leText');
+  if(le&&ee&&et){
+    ee.textContent=msg.emoji; et.textContent=msg.title;
+    le.classList.add('show');
+    if(liveTimer) clearTimeout(liveTimer);
+    liveTimer = setTimeout(()=>le.classList.remove('show'),2800);
+  }
+}
+
+/* ════════════════════════════════════════════
+   MODAL
+════════════════════════════════════════════ */
+function buildModal(){
+  const d=cycleData, Th=d.Th_K.toFixed(1), Tc=d.Tc_K.toFixed(1);
+  const car=(d.carnot*100).toFixed(1), eff=(d.eff*100).toFixed(1);
+  return `<div class="cb2"><div class="ct">Operating Conditions</div>
+    <div class="cr2"><span class="ck">Boiler Pressure</span><span class="cv">${d.p.toFixed(1)} MPa</span></div>
+    <div class="cr2"><span class="ck">Sat. Temperature</span><span class="cv">${d.Tsat.toFixed(1)}°C</span></div>
+    <div class="cr2"><span class="ck">Hot temp T_H</span><span class="cv">${d.boiler.temp}°C = ${Th} K</span></div>
+    <div class="cr2"><span class="ck">Cold temp T_C</span><span class="cv">${d.condenser.temp}°C = ${Tc} K</span></div></div>
+  <div class="cb2"><div class="ct">Carnot (Max) Efficiency</div>
+    <p style="font-size:.68rem;color:#64748b;margin-bottom:7px;line-height:1.5">No engine can beat Carnot — physics!</p>
+    <div class="cf">η_Carnot = 1 − Tc / Th\n= 1 − ${Tc} / ${Th}\n= ${car}%</div></div>
+  <div class="cb2"><div class="ct">Actual Rankine Efficiency</div>
+    <div class="cf">η_Rankine = η_Carnot × 0.88\n= ${car}% × 0.88 = ${eff}%</div></div>
+  <div class="cb2"><div class="ct">In Plain English</div>
+    <div class="cr2"><span class="ck">Heat in</span><span class="cv">100 units</span></div>
+    <div class="cr2"><span class="ck">Electricity out</span><span class="cv">${eff} units ✅</span></div>
+    <div class="cr2"><span class="ck">Heat wasted</span><span class="cv">${(100-parseFloat(eff)).toFixed(1)} units ❌</span></div></div>
+  <div class="cres"><div class="crl">EFFICIENCY AT ${d.p.toFixed(1)} MPa</div>
+    <div class="crv">${eff}%</div>
+    <div style="font-size:.64rem;color:#15803d;margin-top:3px">Every 100 kJ heat → ${eff} kJ electricity</div></div>`;
+}
+safeBtn('effCalcBtn',()=>{ const m=document.getElementById('modalOvl'); if(m){document.getElementById('modalContent').innerHTML=buildModal();m.classList.add('open');}});
+safeBtn('modalClose',()=>{ const m=document.getElementById('modalOvl'); if(m) m.classList.remove('open');});
+const mo=document.getElementById('modalOvl');
+if(mo) mo.addEventListener('click',e=>{if(e.target===mo) mo.classList.remove('open');});
+
+/* ════════════════════════════════════════════
+   SLIDER
+════════════════════════════════════════════ */
+const slider = document.getElementById('pressSlider');
+function applyP(p, init=false){
+  prevData = init?null:(cycleData?JSON.parse(JSON.stringify(cycleData)):null);
+  currentP = p; cycleData = computeCycle(p);
+  const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
+  set('pressDisp', p.toFixed(1)+' MPa');
+  if(slider) slider.style.setProperty('--pct', ((p-4)/16*100).toFixed(1)+'%');
+  if(boilerPL) boilerPL.intensity = .5+((p-4)/16)*1.8;
+  if(flameMat1) flameMat1.emissiveIntensity = .6+((p-4)/16)*1.2;
+  if(flameMat2) flameMat2.emissiveIntensity = .7+((p-4)/16)*1.3;
+  updatePanel(); updateMessage(p);
+}
+if(slider){
+  slider.addEventListener('input',()=>{
+    applyP(parseFloat(slider.value));
+    const sb=document.getElementById('startBadge'); if(sb) sb.classList.add('gone');
+    ['boiler','turbine','condenser','pump'].forEach((id,i)=>{
+      const b=document.getElementById('sb-'+id);
+      if(!b) return;
+      setTimeout(()=>{ b.classList.add('pulse'); setTimeout(()=>b.classList.remove('pulse'),600); }, i*150);
+    });
+  });
+}
+
+/* ════════════════════════════════════════════
+   GUIDED TOUR — 6 sequential steps
+   FIX: Removed all tourArrow references.
+   Tour steps no longer use floating Unicode
+   arrow characters — highlights use CSS glow.
+════════════════════════════════════════════ */
+const TOUR_STEPS = [
+  {
+    title:"Meet the Rankine Cycle! 🔁",
+    body:"This is a thermal power plant. Water turns to steam, steam spins a turbine, condenser cools it back — over and over. You'll see 4 components connected by coloured pipes.",
+    target:null,
+    highlight:null,
+    cardPos:{left:'50%', top:'50%', transform:'translate(-50%,-50%)'},
+    msgEmoji:"🏭", msgTitle:"You're looking at a real power plant!", msgBody:"Steam flows in a continuous loop through 4 components. Follow the numbered markers ①②③④ to trace the path."
+  },
+  {
+    title:"① The Boiler — where it all starts 🔥",
+    body:"The boiler (left, red cylinder) burns fuel and heats water until it becomes high-pressure steam. Watch it glow brighter as you increase pressure later!",
+    target:'lbl-boiler',
+    highlight:'lbl-boiler',
+    cardPos:{left:'55%',top:'12%'},
+    msgEmoji:"🔥", msgTitle:"① Boiler: Water becomes steam here", msgBody:"High-pressure steam carries huge amounts of energy — like a compressed spring ready to release!"
+  },
+  {
+    title:"② The Turbine — electricity is made here ⚙️",
+    body:"Steam rushes from the boiler into the turbine (centre, blue cylinder). It pushes the spinning blades — those blades drive a generator that makes electricity!",
+    target:'lbl-turbine',
+    highlight:'lbl-turbine',
+    cardPos:{left:'35%',top:'12%'},
+    msgEmoji:"⚙️", msgTitle:"② Turbine: Steam → Spinning → Electricity", msgBody:"The faster steam enters, the faster the blades spin and the more electricity is generated!"
+  },
+  {
+    title:"③ The Condenser — cooling down ❄️",
+    body:"Low-pressure steam exits the turbine and enters the condenser (right, teal box). Cold water cools it back to liquid. This is why power plants are near rivers or the sea!",
+    target:'lbl-condenser',
+    highlight:'lbl-condenser',
+    cardPos:{left:'20%',top:'12%'},
+    msgEmoji:"❄️", msgTitle:"③ Condenser: Steam cools back to water", msgBody:"The condenser temperature stays constant — it's always rejecting heat to the cold river or sea."
+  },
+  {
+    title:"④ The Pump — and back to the start 💧",
+    body:"The pump (centre-right) squeezes liquid water back up to boiler pressure. Pumping liquid uses far less energy than compressing steam. Then the cycle repeats!",
+    target:'lbl-pump',
+    highlight:'lbl-pump',
+    cardPos:{left:'30%',top:'auto',bottom:'180px'},
+    msgEmoji:"💧", msgTitle:"④ Pump: Water back to high pressure", msgBody:"This completes the loop! ① Boiler → ② Turbine → ③ Condenser → ④ Pump → back to ① Boiler."
+  },
+  {
+    title:"Now try the slider! 🎛️",
+    body:"Drag the <strong>Steam Pressure slider</strong> in the right panel. Watch: particles speed up, the boiler glows brighter, turbine spins faster, and efficiency changes!",
+    target:'sliderSection',
+    highlight:'sliderSection',
+    cardPos:{left:'10%',top:'50%',transform:'translateY(-50%)'},
+    msgEmoji:"🎛️", msgTitle:"Your turn — drag the pressure slider!", msgBody:"Watch ALL four components respond simultaneously. Higher pressure = hotter steam = more electricity!"
+  }
+];
+
+let tourStep = 0, tourActive = true;
+
+function showTourStep(step){
+  if(step >= TOUR_STEPS.length){ endTour(); return; }
+  const s = TOUR_STEPS[step];
+  const card = document.getElementById('tourCard');
+  if(!card) return;
+
+  document.getElementById('tcStep').textContent = `STEP ${step+1} OF ${TOUR_STEPS.length}`;
+  document.getElementById('tcTitle').textContent = s.title;
+  document.getElementById('tcBody').innerHTML    = s.body;
+
+  const dots = document.getElementById('tcDots');
+  if(dots){
+    dots.innerHTML = '';
+    TOUR_STEPS.forEach((_,i)=>{
+      const d=document.createElement('div');
+      d.className='tc-dot'+(i===step?' on':'');
+      dots.appendChild(d);
+    });
+  }
+
+  document.querySelectorAll('.tour-highlight').forEach(el=>el.classList.remove('tour-highlight'));
+  if(s.highlight){
+    const hl = document.getElementById(s.highlight);
+    if(hl) hl.classList.add('tour-highlight');
+  }
+
+  card.style.left        = s.cardPos.left        || 'auto';
+  card.style.top         = s.cardPos.top         || 'auto';
+  card.style.bottom      = s.cardPos.bottom      || 'auto';
+  card.style.right       = s.cardPos.right       || 'auto';
+  card.style.transform   = s.cardPos.transform   || '';
+
+  card.classList.remove('hidden');
+
+  // FIX: No tourArrow manipulation — element removed entirely
+
+  if(s.msgTitle){
+    const t = document.getElementById('msgTitle');
+    const b = document.getElementById('msgBody');
+    const e = document.getElementById('msgEmoji');
+    if(t){ t.textContent=s.msgTitle; t.style.color='#1e293b'; }
+    if(b) b.textContent = s.msgBody;
+    if(e) e.textContent = s.msgEmoji;
+  }
+
+  const compMap = {boiler:'boiler',turbine:'turbine',condenser:'condenser',pump:'pump'};
+  if(s.target && compMap[s.target.replace('lbl-','')]){
+    selectComp(s.target.replace('lbl-',''));
+  }
+}
+
+function endTour(){
+  tourActive = false;
+  const card = document.getElementById('tourCard'); if(card) card.classList.add('hidden');
+  document.querySelectorAll('.tour-highlight').forEach(el=>el.classList.remove('tour-highlight'));
+  const sb = document.getElementById('startBadge'); if(sb) sb.classList.remove('gone');
+  const t=document.getElementById('msgTitle'), b=document.getElementById('msgBody'), e=document.getElementById('msgEmoji');
+  if(t){ t.textContent="Now drag the slider to explore!"; t.style.color='#e05a1a'; }
+  if(b) b.textContent="Move the Boiler Pressure slider to see all 4 components react. Click any component label for details.";
+  if(e) e.textContent="🎛️";
+}
+
+const tcNext = document.getElementById('tcNext');
+const tcSkip = document.getElementById('tcSkip');
+if(tcNext) tcNext.addEventListener('click',()=>{ tourStep++; showTourStep(tourStep); });
+if(tcSkip) tcSkip.addEventListener('click',()=>endTour());
+
+/* ════════════════════════════════════════════
+   RESIZE
+════════════════════════════════════════════ */
+function onResize(){
+  applyLayout();
+  if(!renderer) return;
+  const sz = cvSize();
+  if(sz.W<10||sz.H<10) return;
+  W=sz.W; H=sz.H;
+  renderer.setSize(W,H);
+  camera.aspect=W/H;
+  camera.updateProjectionMatrix();
+  if(tourActive) showTourStep(tourStep);
+}
+window.addEventListener('resize', onResize);
+new ResizeObserver(onResize).observe(cvWrap);
+
+/* ════════════════════════════════════════════
+   BOOT
+════════════════════════════════════════════ */
+applyP(4, true);
+
+let _inited = false;
+function tryInit(){
+  if(_inited) return;
+  applyLayout();
+  const sz = cvSize();
+  if(sz.W > 10 && sz.H > 10){
+    _inited = true; clearInterval(_poll);
+    initThree();
+    requestAnimationFrame(onResize);
+    setTimeout(()=>showTourStep(0), 600);
+  }
+}
+const _poll = setInterval(tryInit, 80);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) tryInit(); });
+new ResizeObserver(tryInit).observe(document.body);
+tryInit();
+
+})();
+</script>
+</body>
+</html>

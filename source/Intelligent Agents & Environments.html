@@ -1,0 +1,2065 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Intelligent Agents & Environments</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#f2f5ff; --bg2:#e6ebff; --bg3:#d8e0ff;
+  --card:#ffffff; --border:#c4cdf0; --border2:#99aadd;
+  --text:#0a0e28; --text2:#3a4870; --text3:#5060a0;
+  --blue:#5b8df8; --blue2:#2254d4; --purple:#7c3aed;
+  --green:#059669; --yellow:#d97706; --red:#dc2626;
+  --orange:#ea580c; --teal:#0d9488;
+  --glow:rgba(124,58,237,0.18);
+  --sh1:0 1px 4px rgba(26,79,214,.08);
+  --sh2:0 4px 20px rgba(26,79,214,.11);
+  --sh3:0 8px 40px rgba(26,79,214,.16);
+  --ACCENT:#7c3aed;
+  --sp-xs:clamp(4px,.8vw,8px); --sp-sm:clamp(6px,1vw,12px);
+  --sp-md:clamp(10px,1.4vw,18px); --sp-lg:clamp(14px,2vw,24px);
+  --fs-xs:clamp(9px,1.1vw,11px); --fs-sm:clamp(10px,1.3vw,13px);
+  --fs-md:clamp(12px,1.6vw,15px); --fs-lg:clamp(14px,2vw,18px);
+  --fs-xl:clamp(18px,2.5vw,26px);
+}
+.dark {
+  --bg:#0a0d1a; --bg2:#0f1326; --bg3:#151c32;
+  --card:#1a2240; --border:#243060; --border2:#344080;
+  --text:#eef0ff; --text2:#8a9acc; --text3:#6878b0;
+  --blue2:#90b8ff; --purple:#b388ff; --green:#2dd4a0;
+  --yellow:#f5c842; --red:#f56565; --orange:#fd9644;
+  --glow:rgba(179,136,255,0.28);
+  --sh1:0 1px 4px rgba(0,0,0,.3);
+  --sh2:0 4px 20px rgba(0,0,0,.38);
+  --sh3:0 8px 40px rgba(0,0,0,.52);
+  --ACCENT:#b388ff;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;font-family:'Space Grotesk',system-ui,sans-serif;background:var(--bg);color:var(--text);}
+
+#app{
+  display:grid;
+  grid-template-rows:auto auto 1fr auto;
+  height:100dvh;height:100vh;
+  overflow:hidden;
+}
+
+/* ── HEADER ── */
+#hdr{
+  display:flex;align-items:center;gap:var(--sp-sm);
+  padding:0 var(--sp-md);
+  height:clamp(42px,5.5vh,54px);
+  background:var(--card);border-bottom:1px solid var(--border);
+  box-shadow:var(--sh1);
+}
+.hbadge{font-size:clamp(18px,2.4vw,26px);line-height:1;}
+.ht{font-size:clamp(12px,1.8vw,17px);font-weight:700;color:var(--text);white-space:nowrap;}
+.hsub{font-size:clamp(10px,1.2vw,13px);color:var(--text3);margin-left:var(--sp-xs);
+  background:var(--bg3);padding:2px 8px;border-radius:20px;font-weight:600;white-space:nowrap;}
+.hml{margin-left:auto;display:flex;gap:6px;}
+.tb{width:clamp(36px,4vw,44px);height:clamp(36px,4vw,44px);border:none;border-radius:9px;
+  background:var(--bg2);color:var(--text);cursor:pointer;font-size:16px;
+  display:flex;align-items:center;justify-content:center;
+  transition:.15s;border:1px solid var(--border);}
+.tb:hover{background:var(--bg3);transform:scale(1.05);}
+.tb.active{background:var(--ACCENT);color:#fff;border-color:var(--ACCENT);}
+@media(max-width:480px){.hsub{display:none;}}
+
+/* ── NARRATION ── */
+#narration{
+  display:flex;align-items:center;gap:var(--sp-sm);
+  padding:var(--sp-xs) var(--sp-md);
+  min-height:clamp(46px,7vh,62px);
+  background:var(--bg2);border-bottom:2px solid var(--ACCENT);
+  position:relative;
+}
+.nar-icon{font-size:clamp(18px,2.5vw,24px);flex-shrink:0;}
+.nar-body{flex:1;min-width:0;}
+.nar-title{font-size:var(--fs-md);font-weight:700;color:var(--text);line-height:1.2;}
+.nar-sub{font-size:var(--fs-sm);color:var(--text2);line-height:1.4;}
+.nar-hint{
+  font-size:var(--fs-sm);color:var(--ACCENT);font-weight:600;
+  background:var(--bg3);padding:3px 10px;border-radius:20px;
+  border:1px solid var(--border2);white-space:nowrap;flex-shrink:0;
+}
+@media(max-width:520px){.nar-hint{display:none;}}
+
+
+
+/* ── MAIN ── */
+#main{
+  overflow:hidden;display:flex;flex-direction:column;
+  background:var(--bg);
+}
+@media(max-width:768px){#main{overflow-y:auto;}}
+
+/* ── SCENE ── */
+.scene{display:none;flex:1;overflow:hidden;}
+.scene.active{display:flex;flex-direction:column;animation:fadeUp .3s ease;}
+
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
+@keyframes pulseRing{0%{box-shadow:0 0 0 0 var(--glow);}70%{box-shadow:0 0 0 10px transparent;}100%{box-shadow:0 0 0 0 transparent;}}
+@keyframes blinkBorder{0%,100%{border-color:var(--ACCENT);}50%{border-color:transparent;}}
+@keyframes float{0%,100%{transform:translateY(0);}50%{transform:translateY(-6px);}}
+@keyframes spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+@keyframes popIn{from{transform:scale(0.7);opacity:0;}to{transform:scale(1);opacity:1;}}
+@keyframes slideR{from{transform:translateX(-20px);opacity:0;}to{transform:translateX(0);opacity:1;}}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:.4;}}
+
+.pulse-ring{animation:pulseRing 1.4s ease infinite;}
+.blink-border{animation:blinkBorder .9s ease infinite !important;}
+
+/* ── SCENE 0: Overview ── */
+#s0{padding:var(--sp-md);gap:var(--sp-md);align-items:center;justify-content:center;}
+.overview-grid{
+  display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-md);
+  width:100%;max-width:800px;
+}
+.ov-card{
+  background:var(--card);border:2px solid var(--border);border-radius:14px;
+  padding:var(--sp-md);cursor:pointer;transition:.2s;
+  display:flex;flex-direction:column;gap:8px;
+}
+.ov-card:hover,.ov-card.hl{border-color:var(--ACCENT);box-shadow:var(--sh2);transform:translateY(-2px);}
+.ov-icon{font-size:clamp(28px,4vw,38px);}
+.ov-title{font-size:var(--fs-lg);font-weight:700;}
+.ov-desc{font-size:var(--fs-sm);color:var(--text2);line-height:1.5;}
+.ov-tag{display:inline-flex;gap:6px;flex-wrap:wrap;margin-top:4px;}
+.tag{font-size:var(--fs-xs);padding:2px 8px;border-radius:20px;font-weight:700;background:var(--bg3);color:var(--ACCENT);border:1px solid var(--border2);}
+@media(max-width:560px){.overview-grid{grid-template-columns:1fr;}}
+
+/* ── SCENE 1: Agent anatomy ── */
+#s1{padding:var(--sp-sm);gap:var(--sp-sm);}
+.agent-layout{
+  flex:1;display:flex;gap:var(--sp-sm);align-items:stretch;
+  min-height:0;
+}
+.agent-box{
+  background:var(--card);border:2px solid var(--border);border-radius:14px;
+  padding:var(--sp-sm) var(--sp-md);display:flex;flex-direction:column;gap:8px;
+}
+.env-box{flex:1;position:relative;overflow:hidden;border-radius:14px;
+  background:var(--bg2);border:2px solid var(--border);}
+.agent-core{
+  width:clamp(180px,22vw,220px);flex-shrink:0;
+  background:var(--card);border:2px solid var(--ACCENT);border-radius:14px;
+  padding:var(--sp-sm);display:flex;flex-direction:column;gap:8px;
+  box-shadow:var(--sh2);
+}
+.acore-title{font-size:var(--fs-sm);font-weight:700;text-align:center;
+  color:var(--ACCENT);letter-spacing:.04em;text-transform:uppercase;}
+.acomp{
+  background:var(--bg2);border:1px solid var(--border);border-radius:9px;
+  padding:6px 10px;display:flex;align-items:center;gap:8px;cursor:pointer;
+  transition:.15s;position:relative;
+}
+.acomp:hover{border-color:var(--ACCENT);background:var(--bg3);}
+.acomp.lit{border-color:var(--ACCENT);background:rgba(124,58,237,.08);box-shadow:0 0 0 3px var(--glow);}
+.acomp-icon{font-size:18px;flex-shrink:0;}
+.acomp-info{flex:1;min-width:0;}
+.acomp-name{font-size:var(--fs-sm);font-weight:700;color:var(--text);}
+.acomp-desc{font-size:var(--fs-xs);color:var(--text2);line-height:1.4;}
+.acomp-badge{
+  font-size:var(--fs-xs);font-weight:700;padding:2px 7px;border-radius:8px;
+  background:var(--bg3);color:var(--ACCENT);flex-shrink:0;font-family:'Fira Code',monospace;
+}
+#env-canvas{position:absolute;top:0;left:0;width:100%;height:100%;display:block;}
+.arrow-overlay{
+  position:absolute;pointer-events:none;
+  display:flex;align-items:center;gap:6px;
+  font-size:var(--fs-sm);font-weight:700;
+}
+.arr-percept{top:25%;left:0;color:var(--blue2);transform:none;}
+.arr-action{top:65%;right:0;color:var(--green);text-align:right;flex-direction:row-reverse;}
+.arr-svg{font-size:20px;}
+@media(max-width:640px){
+  .agent-layout{flex-direction:column;}
+  .agent-core{width:100%;flex-direction:row;flex-wrap:wrap;}
+  .acomp{flex:1;min-width:140px;}
+}
+
+/* ── SCENE 2: PEAS Framework ── */
+#s2{padding:var(--sp-sm);gap:var(--sp-sm);}
+.peas-grid{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:var(--sp-sm);
+  flex:0 0 auto;
+}
+.peas-card{
+  background:var(--card);border:2px solid var(--border);border-radius:12px;
+  padding:var(--sp-sm);display:flex;flex-direction:column;gap:6px;
+  cursor:pointer;transition:.2s;
+}
+.peas-card:hover,.peas-card.active-peas{border-color:var(--ACCENT);box-shadow:var(--sh2);}
+.peas-letter{font-size:clamp(22px,3.5vw,34px);font-weight:700;color:var(--ACCENT);font-family:'Fira Code',monospace;}
+.peas-word{font-size:var(--fs-md);font-weight:700;}
+.peas-def{font-size:var(--fs-xs);color:var(--text2);line-height:1.4;}
+.peas-example{
+  flex:1;background:var(--bg2);border:1px solid var(--border2);border-radius:10px;
+  padding:var(--sp-sm);overflow-y:auto;
+}
+.peas-row{
+  display:grid;grid-template-columns:auto 1fr;gap:8px var(--sp-sm);
+  align-items:start;margin-bottom:8px;
+}
+.peas-lbl{font-size:var(--fs-xs);font-weight:700;color:var(--ACCENT);
+  background:var(--bg3);padding:2px 8px;border-radius:8px;white-space:nowrap;}
+.peas-val{font-size:var(--fs-sm);color:var(--text2);line-height:1.5;}
+.agent-selector{
+  display:flex;gap:var(--sp-xs);flex-wrap:wrap;
+}
+.agent-btn{
+  padding:5px 12px;border-radius:20px;border:1px solid var(--border2);
+  background:var(--bg3);color:var(--text2);font-size:var(--fs-sm);
+  cursor:pointer;transition:.15s;font-family:inherit;font-weight:600;
+}
+.agent-btn:hover{border-color:var(--ACCENT);color:var(--ACCENT);}
+.agent-btn.sel{background:var(--ACCENT);border-color:var(--ACCENT);color:#fff;}
+@media(max-width:640px){.peas-grid{grid-template-columns:repeat(2,1fr);}}
+
+/* ── SCENE 3: Environment Types ── */
+#s3{padding:var(--sp-sm);gap:0;}
+.env-layout{flex:1;display:grid;grid-template-columns:190px 1fr;gap:var(--sp-sm);min-height:0;}
+.env-dim-list{display:flex;flex-direction:column;gap:4px;overflow-y:auto;}
+.env-dim-row{display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:10px;
+  border:2px solid transparent;background:var(--bg2);cursor:pointer;transition:.15s;}
+.env-dim-row:hover{border-color:var(--border2);background:var(--bg3);}
+.env-dim-row.active{border-color:var(--ACCENT);background:rgba(124,58,237,.08);box-shadow:var(--sh1);}
+.env-dim-row.done{}
+.env-dim-icon{font-size:17px;flex-shrink:0;}
+.env-dim-name{font-size:var(--fs-sm);font-weight:700;color:var(--text);}
+.env-dim-sub2{font-size:var(--fs-xs);color:var(--text3);}
+.env-dim-row.active .env-dim-name{color:var(--ACCENT);}
+.env-dim-row.done .env-dim-name::after{content:' ✓';color:var(--green);font-size:10px;}
+.env-detail{display:flex;flex-direction:column;gap:var(--sp-xs);min-height:0;overflow:hidden;}
+.env-detail-q{font-size:var(--fs-md);font-weight:700;color:var(--text);padding:8px 14px;
+  background:var(--card);border-radius:10px;border:1px solid var(--border);
+  text-align:center;flex-shrink:0;}
+.env-sides{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-xs);flex:1;min-height:0;}
+.env-side{border-radius:10px;padding:var(--sp-sm) var(--sp-sm);
+  display:flex;flex-direction:column;gap:6px;overflow:hidden;border:2px solid var(--border);}
+.env-side.side-a{background:rgba(34,84,212,.05);border-color:rgba(34,84,212,.25);}
+.env-side.side-b{background:rgba(220,38,38,.04);border-color:rgba(220,38,38,.2);}
+.env-side-badge{font-size:var(--fs-xs);font-weight:700;padding:2px 9px;border-radius:20px;
+  display:inline-flex;align-items:center;gap:4px;align-self:flex-start;}
+.side-a .env-side-badge{background:rgba(34,84,212,.12);color:var(--blue2);}
+.side-b .env-side-badge{background:rgba(220,38,38,.1);color:var(--red);}
+.env-side-title{font-size:var(--fs-lg);font-weight:700;line-height:1.1;}
+.env-side-desc{font-size:var(--fs-sm);color:var(--text2);line-height:1.55;flex:1;}
+.env-example-tag{font-size:var(--fs-xs);font-weight:500;padding:3px 8px;border-radius:7px;
+  background:var(--bg3);color:var(--text2);display:flex;align-items:center;gap:5px;margin-bottom:3px;}
+.env-spectrum{flex-shrink:0;background:var(--card);border:1px solid var(--border);
+  border-radius:10px;padding:8px 14px;}
+.spectrum-track{height:7px;border-radius:4px;
+  background:linear-gradient(to right,var(--blue2),var(--red));margin-bottom:6px;}
+.spectrum-dots-row{position:relative;height:28px;}
+.sdot{position:absolute;top:0;transform:translateX(-50%);display:flex;flex-direction:column;
+  align-items:center;cursor:default;}
+.sdot-circle{width:20px;height:20px;border-radius:50%;border:2px solid var(--card);
+  font-size:10px;display:flex;align-items:center;justify-content:center;transition:transform .15s;}
+.sdot:hover .sdot-circle{transform:scale(1.35);}
+.sdot-name{font-size:var(--fs-xs);color:var(--text2);font-weight:600;white-space:nowrap;
+  position:absolute;top:22px;left:50%;transform:translateX(-50%);}
+.spectrum-axis{display:flex;justify-content:space-between;margin-top:16px;}
+.spectrum-axis span{font-size:var(--fs-xs);font-weight:700;}
+.env-nav{display:flex;gap:5px;justify-content:center;flex-shrink:0;flex-wrap:wrap;padding:0 0 var(--sp-xs);}
+.env-nav-dot{width:30px;height:30px;border-radius:50%;border:2px solid var(--border2);
+  background:var(--bg3);font-size:13px;cursor:pointer;transition:.15s;
+  display:flex;align-items:center;justify-content:center;}
+.env-nav-dot:hover{border-color:var(--ACCENT);}
+.env-nav-dot.active{border-color:var(--ACCENT);background:var(--ACCENT);color:#fff;box-shadow:0 0 0 3px var(--glow);}
+.env-nav-dot.visited{border-color:var(--green);}
+@media(max-width:700px){
+  .env-layout{grid-template-columns:1fr;grid-template-rows:auto 1fr;}
+  .env-dim-list{flex-direction:row;flex-wrap:wrap;overflow-x:auto;overflow-y:hidden;gap:4px;}
+  .env-dim-sub2{display:none;}
+}
+@media(max-width:500px){.env-sides{grid-template-columns:1fr;}}
+
+/* ── SCENE 4: Agent in Action (simulation) ── */
+#s4{padding:var(--sp-sm);gap:var(--sp-sm);}
+.sim-layout{flex:1;display:grid;grid-template-columns:1fr auto;gap:var(--sp-sm);min-height:0;}
+#sim-canvas{display:block;border-radius:14px;border:2px solid var(--border);background:var(--bg2);width:100%;height:100%;}
+.sim-panel{
+  width:clamp(160px,18vw,200px);display:flex;flex-direction:column;gap:var(--sp-xs);
+  overflow-y:auto;
+}
+.sim-metric{
+  background:var(--card);border:1px solid var(--border);border-radius:10px;
+  padding:8px 10px;display:flex;flex-direction:column;gap:2px;
+}
+.sm-label{font-size:var(--fs-xs);color:var(--text3);font-weight:700;text-transform:uppercase;letter-spacing:.05em;}
+.sm-value{font-size:clamp(16px,2.2vw,22px);font-weight:700;font-family:'Fira Code',monospace;color:var(--ACCENT);}
+.sm-sub{font-size:var(--fs-xs);color:var(--text2);}
+.log-box{
+  background:var(--card);border:1px solid var(--border);border-radius:10px;
+  padding:8px;flex:1;overflow-y:auto;min-height:0;
+}
+.log-title{font-size:var(--fs-xs);font-weight:700;color:var(--text3);text-transform:uppercase;margin-bottom:6px;}
+.log-entry{
+  font-size:var(--fs-xs);font-family:'Fira Code',monospace;
+  padding:3px 0;border-bottom:1px solid var(--border);color:var(--text2);
+  display:flex;gap:6px;align-items:flex-start;
+}
+.log-time{color:var(--text3);flex-shrink:0;}
+.log-msg.percept{color:var(--blue2);}
+.log-msg.think{color:var(--ACCENT);}
+.log-msg.act{color:var(--green);}
+.log-msg.reward{color:var(--yellow);}
+@media(max-width:640px){
+  .sim-layout{grid-template-columns:1fr;grid-template-rows:1fr auto;}
+  .sim-panel{flex-direction:row;width:100%;overflow-x:auto;flex-wrap:wrap;}
+  .sim-metric{min-width:120px;}
+  .log-box{display:none;}
+}
+
+/* ── SCENE 5: Challenge ── */
+#s5{padding:var(--sp-md);gap:var(--sp-md);align-items:center;justify-content:center;}
+.challenge-wrap{max-width:680px;width:100%;display:flex;flex-direction:column;gap:var(--sp-md);}
+.chq-card{background:var(--card);border:2px solid var(--border);border-radius:14px;padding:var(--sp-md);}
+.chq-num{font-size:var(--fs-xs);font-weight:700;color:var(--text3);text-transform:uppercase;margin-bottom:4px;}
+.chq-text{font-size:var(--fs-lg);font-weight:600;color:var(--text);margin-bottom:var(--sp-md);}
+.chq-options{display:flex;flex-direction:column;gap:8px;}
+.chq-opt{
+  padding:10px 14px;border-radius:10px;border:2px solid var(--border);
+  background:var(--bg2);color:var(--text2);font-size:var(--fs-md);
+  cursor:pointer;transition:.15s;text-align:left;font-family:inherit;font-weight:500;
+}
+.chq-opt:hover:not(:disabled){border-color:var(--ACCENT);color:var(--text);background:var(--bg3);}
+.chq-opt.correct{background:rgba(5,150,105,.1);border-color:var(--green);color:var(--green);}
+.chq-opt.wrong{background:rgba(220,38,38,.08);border-color:var(--red);color:var(--red);}
+.chq-fb{
+  font-size:var(--fs-sm);padding:10px 14px;border-radius:10px;
+  border:1px solid var(--border);background:var(--bg3);color:var(--text2);
+  display:none;margin-top:8px;line-height:1.5;
+}
+.score-display{
+  display:flex;align-items:center;justify-content:space-between;
+  background:var(--card);border:2px solid var(--ACCENT);border-radius:14px;
+  padding:var(--sp-sm) var(--sp-md);
+}
+.score-val{font-size:var(--fs-xl);font-weight:700;color:var(--ACCENT);font-family:'Fira Code',monospace;}
+.score-label{font-size:var(--fs-sm);color:var(--text2);}
+.challenge-result{
+  display:none;flex-direction:column;align-items:center;gap:var(--sp-md);
+  text-align:center;
+}
+.result-badge{font-size:clamp(48px,8vw,72px);animation:float 2s ease infinite;}
+.result-title{font-size:var(--fs-xl);font-weight:700;}
+.result-sub{font-size:var(--fs-md);color:var(--text2);}
+
+/* ── CONTROL BAR ── */
+#ctrlbar{
+  display:flex;align-items:center;gap:var(--sp-sm);
+  padding:0 var(--sp-md);
+  height:clamp(50px,6.5vh,62px);
+  background:var(--card);border-top:1px solid var(--border);
+  box-shadow:0 -2px 12px rgba(0,0,0,.04);
+}
+.cbtn{
+  height:clamp(34px,4.2vh,42px);padding:0 clamp(10px,1.8vw,18px);
+  border-radius:9px;border:2px solid var(--border2);
+  background:var(--bg2);color:var(--text2);font-size:var(--fs-md);
+  cursor:pointer;transition:.15s;font-family:inherit;font-weight:600;
+  display:flex;align-items:center;gap:6px;
+}
+.cbtn:hover{border-color:var(--ACCENT);color:var(--ACCENT);background:var(--bg3);}
+.cbtn.primary{background:var(--ACCENT);border-color:var(--ACCENT);color:#fff;}
+.cbtn.primary:hover{opacity:.88;}
+.cbtn:disabled{opacity:.45;cursor:not-allowed;}
+.ctrl-spacer{flex:1;}
+.ctrl-label{font-size:var(--fs-sm);color:var(--text3);font-weight:600;}
+.ctrl-select{
+  height:clamp(32px,4vh,40px);padding:0 10px;border-radius:8px;
+  border:1px solid var(--border2);background:var(--bg2);color:var(--text);
+  font-size:var(--fs-sm);font-family:inherit;cursor:pointer;
+  accent-color:var(--ACCENT);
+}
+.speed-row{display:flex;align-items:center;gap:6px;}
+.speed-row label{font-size:var(--fs-xs);color:var(--text3);white-space:nowrap;}
+.speed-row input[type=range]{width:80px;accent-color:var(--ACCENT);}
+.speed-val{font-family:'Fira Code',monospace;font-size:var(--fs-xs);color:var(--ACCENT);min-width:24px;}
+
+/* ── AGENT PROGRESS PILLS ── */
+.ap-pill{
+  display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:20px;
+  background:var(--bg2);border:1.5px solid var(--border2);
+  font-size:var(--fs-xs);font-weight:600;color:var(--text2);
+  cursor:default;transition:.2s;
+}
+.ap-pill.done{background:rgba(5,150,105,.1);border-color:var(--green);color:var(--green);}
+.ap-pill.active{border-color:var(--ACCENT);color:var(--ACCENT);background:rgba(124,58,237,.07);}
+.pill-status{font-family:'Fira Code',monospace;font-size:var(--fs-xs);font-weight:500;opacity:.75;}
+.ap-pill.done .pill-status{opacity:1;}
+/* ── CHART overlay uses sim-layout position:relative parent ── */
+#s4 .sim-layout{position:relative;}
+
+/* ── TOOLTIPS ── */
+[data-tip]{position:relative;}
+[data-tip]:hover::after{
+  content:attr(data-tip);position:absolute;bottom:calc(100% + 7px);left:50%;
+  transform:translateX(-50%);background:var(--text);color:var(--bg);
+  padding:4px 9px;border-radius:6px;font-size:var(--fs-xs);white-space:nowrap;
+  pointer-events:none;z-index:200;box-shadow:var(--sh2);
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- ROW 1: HEADER -->
+<div id="hdr">
+  <div class="hbadge">🤖</div>
+  <span class="ht">Intelligent Agents & Environments</span>
+  <span class="hsub">Artificial Intelligence</span>
+  <div class="hml">
+    <button class="tb" id="challengeBtn" aria-label="Challenge mode" data-tip="Test your knowledge">🎯</button>
+    <button class="tb" id="themeBtn" aria-label="Toggle theme" data-tip="Toggle dark/light mode">🌙</button>
+    <button class="tb" id="resetBtn" aria-label="Reset simulation" data-tip="Reset everything">↺</button>
+  </div>
+</div>
+
+<!-- ROW 2: NARRATION -->
+<div id="narration">
+  <div class="nar-icon" id="nar-icon">🌟</div>
+  <div class="nar-body">
+    <div class="nar-title" id="nar-title">What is an Intelligent Agent?</div>
+    <div class="nar-sub" id="nar-sub">An agent senses its environment and takes actions to achieve goals.</div>
+  </div>
+  <div class="nar-hint" id="nar-hint">👉 Click any card to explore</div>
+</div>
+
+<!-- ROW 3: MAIN -->
+<div id="main">
+
+  <!-- SCENE 0: Overview -->
+  <div class="scene active" id="s0">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:var(--sp-md);padding:var(--sp-md);flex:1;justify-content:center;">
+      <div class="overview-grid" id="overview-grid">
+        <div class="ov-card pulse-ring" onclick="goToStep(1)" data-tip="Learn what makes up an agent">
+          <div class="ov-icon">🧠</div>
+          <div class="ov-title">The Agent</div>
+          <div class="ov-desc">An entity that perceives its environment through sensors and acts upon it using actuators.</div>
+          <div class="ov-tag">
+            <span class="tag">Sensors</span>
+            <span class="tag">Actuators</span>
+            <span class="tag">Goal</span>
+          </div>
+        </div>
+        <div class="ov-card" onclick="goToStep(1)" data-tip="Explore the environment types">
+          <div class="ov-icon">🌍</div>
+          <div class="ov-title">The Environment</div>
+          <div class="ov-desc">Everything outside the agent — it can be simple, complex, predictable, or chaotic.</div>
+          <div class="ov-tag">
+            <span class="tag">Observable</span>
+            <span class="tag">Dynamic</span>
+            <span class="tag">Stochastic</span>
+          </div>
+        </div>
+        <div class="ov-card" onclick="goToStep(2)" data-tip="Understand the PEAS framework">
+          <div class="ov-icon">📋</div>
+          <div class="ov-title">PEAS Framework</div>
+          <div class="ov-desc">Performance · Environment · Actuators · Sensors — the design blueprint for any agent.</div>
+          <div class="ov-tag">
+            <span class="tag">Design</span>
+            <span class="tag">Evaluation</span>
+          </div>
+        </div>
+        <div class="ov-card" onclick="goToStep(4)" data-tip="Watch a live agent simulation">
+          <div class="ov-icon">▶️</div>
+          <div class="ov-title">Agent in Action</div>
+          <div class="ov-desc">Watch a robot agent navigate, perceive obstacles, decide, and act in real time.</div>
+          <div class="ov-tag">
+            <span class="tag">Perceive</span>
+            <span class="tag">Think</span>
+            <span class="tag">Act</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCENE 1: Agent Parts -->
+  <div class="scene" id="s1">
+    <div class="agent-layout" style="flex:1;padding:var(--sp-sm);min-height:0;">
+      <!-- Agent Core -->
+      <div class="agent-core" id="agent-core-box">
+        <div class="acore-title">🤖 RoboClean Agent</div>
+        <div class="acomp" id="comp-sensors" onclick="highlightComp('sensors')" data-tip="Sensors gather data from the environment">
+          <div class="acomp-icon">👁️</div>
+          <div class="acomp-info">
+            <div class="acomp-name">Sensors</div>
+            <div class="acomp-desc">Perceive environment state</div>
+          </div>
+          <div class="acomp-badge">INPUT</div>
+        </div>
+        <div style="text-align:center;font-size:20px;color:var(--text3);">↓</div>
+        <div class="acomp" id="comp-brain" onclick="highlightComp('brain')" data-tip="Brain processes perceptions and decides what to do">
+          <div class="acomp-icon">🧠</div>
+          <div class="acomp-info">
+            <div class="acomp-name">Agent Program</div>
+            <div class="acomp-desc">Process & decide action</div>
+          </div>
+          <div class="acomp-badge">THINK</div>
+        </div>
+        <div style="text-align:center;font-size:20px;color:var(--text3);">↓</div>
+        <div class="acomp" id="comp-actuators" onclick="highlightComp('actuators')" data-tip="Actuators execute actions in the environment">
+          <div class="acomp-icon">🦾</div>
+          <div class="acomp-info">
+            <div class="acomp-name">Actuators</div>
+            <div class="acomp-desc">Act upon the environment</div>
+          </div>
+          <div class="acomp-badge">OUTPUT</div>
+        </div>
+        <div id="comp-detail" style="background:var(--bg3);border-radius:9px;padding:8px 10px;font-size:var(--fs-xs);color:var(--text2);line-height:1.6;display:none;"></div>
+      </div>
+      <!-- Environment Canvas -->
+      <div class="env-box" style="flex:1;position:relative;">
+        <canvas id="env-canvas"></canvas>
+        <div class="arrow-overlay arr-percept" id="arr-percept" style="position:absolute;">
+          <span class="arr-svg">←</span><span>Percept</span>
+        </div>
+        <div class="arrow-overlay arr-action" id="arr-action" style="position:absolute;">
+          <span class="arr-svg">→</span><span>Action</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCENE 2: PEAS -->
+  <div class="scene" id="s2">
+    <div style="padding:var(--sp-sm);display:flex;flex-direction:column;gap:var(--sp-sm);flex:1;min-height:0;">
+      <!-- Agent selector -->
+      <div style="display:flex;align-items:center;gap:var(--sp-sm);flex-wrap:wrap;">
+        <span style="font-size:var(--fs-sm);color:var(--text3);font-weight:700;">Choose agent:</span>
+        <div class="agent-selector" id="agent-selector">
+          <button class="agent-btn sel" onclick="selectAgent(0)" data-tip="Self-driving car PEAS">🚗 Self-Driving Car</button>
+          <button class="agent-btn" onclick="selectAgent(1)" data-tip="Medical diagnosis agent PEAS">🏥 Medical Diagnosis</button>
+          <button class="agent-btn" onclick="selectAgent(2)" data-tip="Chess playing agent PEAS">♟️ Chess Player</button>
+          <button class="agent-btn" onclick="selectAgent(3)" data-tip="Spam filter agent PEAS">📧 Spam Filter</button>
+        </div>
+      </div>
+      <div class="peas-grid" id="peas-grid">
+        <div class="peas-card" onclick="activatePeas(0)" data-tip="Performance measure defines success">
+          <div class="peas-letter">P</div>
+          <div class="peas-word">Performance</div>
+          <div class="peas-def">How do we measure success? The objective the agent optimises.</div>
+        </div>
+        <div class="peas-card" onclick="activatePeas(1)" data-tip="Environment is where the agent operates">
+          <div class="peas-letter">E</div>
+          <div class="peas-word">Environment</div>
+          <div class="peas-def">Where does the agent live and operate?</div>
+        </div>
+        <div class="peas-card" onclick="activatePeas(2)" data-tip="Actuators let the agent take actions">
+          <div class="peas-letter">A</div>
+          <div class="peas-word">Actuators</div>
+          <div class="peas-def">What actions can the agent take?</div>
+        </div>
+        <div class="peas-card" onclick="activatePeas(3)" data-tip="Sensors give the agent information">
+          <div class="peas-letter">S</div>
+          <div class="peas-word">Sensors</div>
+          <div class="peas-def">What information can the agent perceive?</div>
+        </div>
+      </div>
+      <div class="peas-example" id="peas-detail">
+        <div style="font-size:var(--fs-sm);color:var(--text3);text-align:center;padding:var(--sp-md);">
+          👆 Click a PEAS card above to see details for the selected agent
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCENE 3: Environment Types -->
+  <div class="scene" id="s3">
+    <div style="padding:var(--sp-sm);display:flex;flex-direction:column;gap:var(--sp-xs);flex:1;min-height:0;">
+      <div class="env-nav" id="env-nav"></div>
+      <div class="env-layout">
+        <div class="env-dim-list" id="env-dim-list"></div>
+        <div class="env-detail" id="env-detail">
+          <div class="env-detail-q" id="env-detail-q">← Select a dimension</div>
+          <div class="env-sides">
+            <div class="env-side side-a" id="env-side-a"></div>
+            <div class="env-side side-b" id="env-side-b"></div>
+          </div>
+          <div class="env-spectrum" id="env-spectrum"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+    <!-- SCENE 4: Live Simulation -->
+  <div class="scene" id="s4">
+    <div class="sim-layout" style="padding:var(--sp-sm);flex:1;min-height:0;">
+      <div style="position:relative;flex:1;min-height:0;display:flex;flex-direction:column;gap:var(--sp-xs);">
+        <div class="sim-canvas-wrap" style="flex:1;min-height:0;">
+          <canvas id="sim-canvas"></canvas>
+        </div>
+        <div id="agent-progress-bar" style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;">
+          <div class="ap-pill active" id="pill-reflex" data-tip="Run Simple Reflex to completion">⚡ Simple Reflex <span class="pill-status">not run</span></div>
+          <div class="ap-pill" id="pill-model" data-tip="Run Model-Based to completion">🗺️ Model-Based <span class="pill-status">not run</span></div>
+          <div class="ap-pill" id="pill-goal" data-tip="Run Goal-Based to completion">🎯 Goal-Based <span class="pill-status">not run</span></div>
+        </div>
+        <div id="chart-overlay" style="display:none;position:absolute;inset:0;background:var(--card);border-radius:14px;border:2px solid var(--ACCENT);z-index:20;padding:var(--sp-md);flex-direction:column;gap:var(--sp-sm);box-shadow:var(--sh3);">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
+            <div style="font-size:var(--fs-lg);font-weight:700;">🏆 Agent Comparison</div>
+            <button class="tb" onclick="closeChart()" aria-label="Close chart" data-tip="Back to simulation" style="width:32px;height:32px;font-size:14px;">✕</button>
+          </div>
+          <canvas id="compare-canvas" style="flex:1;min-height:0;width:100%;display:block;"></canvas>
+          <div id="chart-verdict" style="font-size:var(--fs-sm);color:var(--text2);line-height:1.6;background:var(--bg2);border-radius:10px;padding:8px 12px;flex-shrink:0;"></div>
+        </div>
+      </div>
+      <div class="sim-panel">
+        <div class="sim-metric" data-tip="Steps taken by the agent so far">
+          <div class="sm-label">Steps</div>
+          <div class="sm-value" id="metric-steps">0</div>
+          <div class="sm-sub">moves made</div>
+        </div>
+        <div class="sim-metric" data-tip="Dirty cells cleaned by agent">
+          <div class="sm-label">Cleaned</div>
+          <div class="sm-value" id="metric-cleaned">0</div>
+          <div class="sm-sub">rooms cleaned</div>
+        </div>
+        <div class="sim-metric" data-tip="Current performance score">
+          <div class="sm-label">Score</div>
+          <div class="sm-value" id="metric-score" style="color:var(--green);">0</div>
+          <div class="sm-sub">performance</div>
+        </div>
+        <div class="sim-metric" data-tip="Current agent state: perceiving / thinking / acting">
+          <div class="sm-label">State</div>
+          <div class="sm-value" id="metric-state" style="font-size:var(--fs-sm);">IDLE</div>
+          <div class="sm-sub">agent cycle</div>
+        </div>
+        <div class="log-box" id="log-box">
+          <div class="log-title">Agent Log</div>
+          <div id="log-entries"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCENE 5: Challenge (shown when challengeMode is on) -->
+  <div class="scene" id="s5">
+    <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;padding:var(--sp-md);">
+      <div class="challenge-wrap" id="challenge-wrap">
+        <div class="score-display">
+          <div>
+            <div class="score-label">Current Score</div>
+            <div class="score-val" id="ch-score">0 / 0</div>
+          </div>
+          <div id="ch-progress" style="font-size:var(--fs-md);color:var(--text3);">Question 1 of 6</div>
+        </div>
+        <div class="chq-card" id="chq-card">
+          <div class="chq-num" id="chq-num">QUESTION 1</div>
+          <div class="chq-text" id="chq-text">Loading question...</div>
+          <div class="chq-options" id="chq-options"></div>
+          <div class="chq-fb" id="chq-fb"></div>
+        </div>
+        <button class="cbtn primary" id="ch-next-btn" style="display:none;width:100%;justify-content:center;height:44px;" onclick="nextChallenge()">Next Question →</button>
+      </div>
+      <div class="challenge-result" id="challenge-result">
+        <div class="result-badge" id="result-badge">🏆</div>
+        <div class="result-title" id="result-title">Challenge Complete!</div>
+        <div class="result-sub" id="result-sub">You scored 5 out of 6</div>
+        <button class="cbtn primary" onclick="resetChallenge()" style="height:44px;padding:0 24px;">Try Again</button>
+      </div>
+    </div>
+  </div>
+
+</div><!-- end #main -->
+
+<!-- ROW 4: CONTROL BAR -->
+<div id="ctrlbar" id="ctrlbar">
+  <button class="cbtn" id="prevBtn" onclick="goPrev()" aria-label="Previous step" data-tip="Go to previous step" disabled>← Prev</button>
+  <button class="cbtn primary" id="nextBtn" onclick="goNext()" aria-label="Next step" data-tip="Go to next step">Next →</button>
+  <div class="ctrl-spacer"></div>
+  <!-- Sim controls (shown on scene 4) -->
+  <div id="sim-controls" style="display:none;align-items:center;gap:var(--sp-sm);flex-wrap:wrap;">
+    <div class="speed-row" data-tip="Control simulation speed">
+      <label>Speed</label>
+      <input type="range" id="speedSlider" min="1" max="5" value="2" oninput="updateSpeed(this.value)">
+      <span class="speed-val" id="speedVal">2×</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:6px;">
+      <label class="ctrl-label">Agent:</label>
+      <select class="ctrl-select" id="agentTypeSelect" onchange="changeAgentType(this.value)" data-tip="Choose agent intelligence level">
+        <option value="reflex">Simple Reflex</option>
+        <option value="model">Model-Based</option>
+        <option value="goal">Goal-Based</option>
+      </select>
+    </div>
+    <button class="cbtn" id="playBtn" onclick="togglePlay()" data-tip="Start or pause the simulation" style="min-width:80px;">▶ Play</button>
+    <button class="cbtn" id="stepBtn" onclick="stepOnce()" data-tip="Advance one step at a time">Step</button>
+    <button class="cbtn" id="resetSimBtn" onclick="resetSim()" data-tip="Reset the simulation grid">Reset Grid</button>
+  </div>
+</div>
+
+</div><!-- end #app -->
+
+<script>
+// ══════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════
+let currentStep = 0;
+let challengeMode = false;
+let rafId = null;
+let simPlaying = false;
+let simSpeed = 2;
+let simTimer = null;
+let simSteps = 0;
+let simCleaned = 0;
+let simScore = 0;
+let agentType = 'reflex';
+let currentAgent = 0; // for PEAS
+let currentPeas = -1;
+let activePeasCard = -1;
+const agentResults = { reflex: null, model: null, goal: null };
+let chartRO = null;
+
+const TOTAL_STEPS = 5; // 0-4
+
+// ══════════════════════════════════════════════
+// NARRATION DATA
+// ══════════════════════════════════════════════
+const NARRATION = [
+  { icon:'🌟', title:'What is an Intelligent Agent?', sub:'An agent perceives its environment and acts to achieve its goals.', hint:'👉 Click any card to explore' },
+  { icon:'🧠', title:'Anatomy of an Agent', sub:'Click each component to learn what sensors, brain, and actuators do.', hint:'👉 Click a component' },
+  { icon:'📋', title:'Designing an Agent — PEAS', sub:'Every agent is defined by Performance, Environment, Actuators, and Sensors.', hint:'👉 Select an agent & click PEAS' },
+  { icon:'🌍', title:'Types of Environments', sub:'Environments differ in observability, predictability, and complexity.', hint:'👉 Tap cards to flip & compare' },
+  { icon:'▶️', title:'Watch the Agent Loop', sub:'Perceive → Think → Act, repeating every cycle. Watch it clean the grid!', hint:'👉 Press Play to start' },
+];
+
+function updateNarration(i) {
+  const n = NARRATION[i] || NARRATION[0];
+  document.getElementById('nar-icon').textContent = n.icon;
+  document.getElementById('nar-title').textContent = n.title;
+  document.getElementById('nar-sub').textContent = n.sub;
+  document.getElementById('nar-hint').textContent = n.hint;
+}
+
+// ══════════════════════════════════════════════
+// STEP NAVIGATION
+// ══════════════════════════════════════════════
+function goToStep(s) {
+  const prev = currentStep;
+  currentStep = Math.max(0, Math.min(TOTAL_STEPS - 1, s));
+
+  // Update scenes
+  document.querySelectorAll('.scene').forEach((el, i) => {
+    el.classList.toggle('active', i === currentStep);
+  });
+
+  updateNarration(currentStep);
+  document.getElementById('prevBtn').disabled = (currentStep === 0);
+  document.getElementById('nextBtn').textContent = 'Next →';
+  document.getElementById('nextBtn').disabled = (currentStep === TOTAL_STEPS - 1);
+  document.getElementById('nextBtn').textContent = currentStep === TOTAL_STEPS - 1 ? 'Next →' : 'Next →';
+
+  // Scene-specific setup
+  if (currentStep === 1) { setupScene1(); }
+  if (currentStep === 3) { initEnvScene(); }
+  if (currentStep === 4) {
+    document.getElementById('sim-controls').style.display = 'flex';
+    setupSimCanvas();
+  } else {
+    document.getElementById('sim-controls').style.display = 'none';
+    if (simPlaying) { simPlaying = false; clearTimeout(simTimer); document.getElementById('playBtn').textContent = '▶ Play'; }
+  }
+
+  // Remove pulse from overview cards when navigating away
+  document.querySelectorAll('.ov-card').forEach(c => c.classList.remove('pulse-ring'));
+}
+
+function goNext() {
+  if (currentStep === TOTAL_STEPS - 1) goToStep(0);
+  else goToStep(currentStep + 1);
+}
+function goPrev() { goToStep(currentStep - 1); }
+
+// ══════════════════════════════════════════════
+// SCENE 1: Agent Anatomy Canvas
+// ══════════════════════════════════════════════
+const COMP_INFO = {
+  sensors: {
+    title: 'Sensors — The Agent\'s Eyes & Ears',
+    desc: 'Sensors provide the agent with percepts from the environment. Examples: camera (vision), microphone (sound), GPS (location), thermometer (temperature), LIDAR (distance). The agent can only know what its sensors tell it!',
+    color: '#5b8df8'
+  },
+  brain: {
+    title: 'Agent Program — The Brain',
+    desc: 'Takes percepts as input and returns an action. Can range from a simple lookup table (reflex agent) to complex deep neural networks (learning agent). This is where "intelligence" lives.',
+    color: '#7c3aed'
+  },
+  actuators: {
+    title: 'Actuators — Hands & Legs',
+    desc: 'Actuators let the agent affect the environment. Examples: motors (movement), screen (display), speakers (sound), robotic arm (manipulation), API call (software agent). Without actuators, an agent can only observe.',
+    color: '#059669'
+  }
+};
+
+function highlightComp(name) {
+  ['sensors','brain','actuators'].forEach(c => {
+    document.getElementById('comp-'+c).classList.toggle('lit', c === name);
+  });
+  const info = COMP_INFO[name];
+  const detail = document.getElementById('comp-detail');
+  detail.style.display = 'block';
+  detail.innerHTML = `<strong style="color:var(--text);display:block;margin-bottom:4px;">${info.title}</strong>${info.desc}`;
+  detail.style.borderLeft = `3px solid ${info.color}`;
+  drawEnvCanvas(name);
+}
+
+let envROPending = false, envROInstance = null;
+function setupScene1() {
+  const canvas = document.getElementById('env-canvas');
+  if (!canvas) return;
+  if (envROInstance) envROInstance.disconnect();
+  envROInstance = new ResizeObserver(() => {
+    if (envROPending) return;
+    envROPending = true;
+    requestAnimationFrame(() => { envROPending = false; drawEnvCanvas(null); });
+  });
+  envROInstance.observe(canvas.parentElement);
+  drawEnvCanvas(null);
+}
+
+function drawEnvCanvas(highlight) {
+  const canvas = document.getElementById('env-canvas');
+  if (!canvas) return;
+  const parent = canvas.parentElement;
+  const dpr = window.devicePixelRatio || 1;
+  const W = parent.clientWidth, H = parent.clientHeight;
+  if (W <= 0 || H <= 0) return;
+  const tw = Math.round(W * dpr), th = Math.round(H * dpr);
+  if (canvas.width !== tw || canvas.height !== th) {
+    canvas.width = tw; canvas.height = th;
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.save();
+  ctx.scale(dpr, dpr);
+
+  ctx.clearRect(0, 0, W, H);
+
+  // Background environment
+  const grad = ctx.createLinearGradient(0,0,W,H);
+  const isDark = document.documentElement.classList.contains('dark');
+  grad.addColorStop(0, isDark ? '#0f1326' : '#e6ebff');
+  grad.addColorStop(1, isDark ? '#151c32' : '#d8e0ff');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0,0,W,H);
+
+  // Draw environment elements
+  const envObjs = [
+    {x:0.2,y:0.2,emoji:'🌲',label:'Tree'},
+    {x:0.75,y:0.15,emoji:'🏠',label:'House'},
+    {x:0.5,y:0.5,emoji:'📦',label:'Object'},
+    {x:0.15,y:0.7,emoji:'🚧',label:'Obstacle'},
+    {x:0.8,y:0.7,emoji:'🎯',label:'Goal'},
+  ];
+
+  const fs = Math.min(W, H) * 0.07;
+  envObjs.forEach(o => {
+    const ox = o.x * W, oy = o.y * H;
+    ctx.font = `${fs}px serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(o.emoji, ox, oy);
+    ctx.font = `bold ${Math.max(9,fs*0.35)}px Space Grotesk`;
+    ctx.fillStyle = isDark ? 'rgba(138,154,204,0.8)' : 'rgba(58,72,112,0.8)';
+    ctx.fillText(o.label, ox, oy + fs * 0.7);
+  });
+
+  // Draw robot agent in center
+  const ax = W * 0.5, ay = H * 0.5;
+  ctx.font = `${fs * 1.3}px serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('🤖', ax, ay);
+
+  // Sensor rays when sensors highlighted
+  if (highlight === 'sensors') {
+    envObjs.forEach((o, i) => {
+      const ox = o.x * W, oy = o.y * H;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(ox, oy);
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = 'rgba(91,141,248,0.6)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+      // Pulse dot at end
+      ctx.beginPath();
+      ctx.arc(ox, oy, 5, 0, Math.PI*2);
+      ctx.fillStyle = '#5b8df8';
+      ctx.fill();
+    });
+    // Sensor label
+    ctx.font = `bold ${Math.max(11, fs*0.4)}px Space Grotesk`;
+    ctx.fillStyle = '#2254d4';
+    ctx.textAlign = 'center';
+    ctx.fillText('Percepts flowing IN', W/2, H - 16);
+  }
+  // Action arrows when actuators highlighted
+  if (highlight === 'actuators') {
+    const angle = Date.now() * 0.001;
+    for (let i = 0; i < 4; i++) {
+      const a = angle + (i * Math.PI / 2);
+      const ex = ax + Math.cos(a) * W * 0.25;
+      const ey = ay + Math.sin(a) * H * 0.25;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(ex, ey);
+      ctx.strokeStyle = 'rgba(5,150,105,0.6)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([]);
+      ctx.stroke();
+      ctx.restore();
+      // Arrow head
+      const headLen = 10;
+      const headAngle = Math.atan2(ey - ay, ex - ax);
+      ctx.beginPath();
+      ctx.moveTo(ex, ey);
+      ctx.lineTo(ex - headLen * Math.cos(headAngle - 0.4), ey - headLen * Math.sin(headAngle - 0.4));
+      ctx.lineTo(ex - headLen * Math.cos(headAngle + 0.4), ey - headLen * Math.sin(headAngle + 0.4));
+      ctx.closePath();
+      ctx.fillStyle = '#059669';
+      ctx.fill();
+    }
+    ctx.font = `bold ${Math.max(11, fs*0.4)}px Space Grotesk`;
+    ctx.fillStyle = '#059669';
+    ctx.textAlign = 'center';
+    ctx.fillText('Actions going OUT', W/2, H - 16);
+  }
+  // Brain processing when brain highlighted
+  if (highlight === 'brain') {
+    const rings = 3;
+    const t = (Date.now() * 0.001) % 1;
+    for (let r = 0; r < rings; r++) {
+      const phase = (t + r / rings) % 1;
+      ctx.beginPath();
+      ctx.arc(ax, ay, fs * 0.8 + phase * fs * 1.5, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(124,58,237,${0.6 * (1 - phase)})`;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    ctx.font = `bold ${Math.max(11, fs*0.4)}px Space Grotesk`;
+    ctx.fillStyle = '#7c3aed';
+    ctx.textAlign = 'center';
+    ctx.fillText('Processing percepts → choosing action', W/2, H - 16);
+  }
+
+  // Percept & Action labels
+  if (!highlight) {
+    const txtColor = isDark ? 'rgba(138,154,204,0.9)' : 'rgba(58,72,112,0.9)';
+    ctx.font = `bold ${Math.max(10, fs*0.38)}px Space Grotesk`;
+    ctx.fillStyle = txtColor;
+    ctx.textAlign = 'center';
+    ctx.fillText('Environment', W/2, H - 14);
+  }
+
+  // Arrow positions
+  const pEl = document.getElementById('arr-percept');
+  const aEl = document.getElementById('arr-action');
+  if (pEl) { pEl.style.top = '20%'; pEl.style.left = '4px'; }
+  if (aEl) { aEl.style.top = '68%'; aEl.style.right = '4px'; }
+
+  if (highlight === 'brain') requestAnimationFrame(() => drawEnvCanvas('brain'));
+  if (highlight === 'actuators') requestAnimationFrame(() => drawEnvCanvas('actuators'));
+  ctx.restore();
+}
+
+// ══════════════════════════════════════════════
+// SCENE 2: PEAS
+// ══════════════════════════════════════════════
+const AGENTS_PEAS = [
+  {
+    name:'Self-Driving Car', icon:'🚗',
+    P: ['Safety: no accidents, no violations', 'Comfort: smooth ride, no harsh braking', 'Efficiency: reach destination quickly', 'Legality: obey traffic rules'],
+    E: ['Roads, highways, intersections', 'Other vehicles, pedestrians, cyclists', 'Traffic lights, road signs', 'Weather: rain, fog, night'],
+    A: ['Steering wheel (direction)', 'Accelerator (speed up)', 'Brake (slow down)', 'Signals (communicate)'],
+    S: ['Cameras (vision)', 'LIDAR (distance/obstacles)', 'GPS (location)', 'Speedometer, accelerometer']
+  },
+  {
+    name:'Medical Diagnosis', icon:'🏥',
+    P: ['Accuracy: correct diagnosis rate', 'Sensitivity: catch all true cases', 'Specificity: avoid false alarms', 'Speed: fast diagnosis time'],
+    E: ['Patient records, symptoms', 'Lab test results, imaging', 'Medical history, demographics', 'Treatment outcome data'],
+    A: ['Diagnosis recommendation', 'Test order suggestions', 'Treatment recommendations', 'Alert escalation to doctor'],
+    S: ['Patient symptoms (text/voice)', 'Lab values (blood, urine)', 'Medical images (X-ray, MRI)', 'EHR records and history']
+  },
+  {
+    name:'Chess Player', icon:'♟️',
+    P: ['Win rate: percentage of games won', 'Elo rating: benchmark vs other players', 'Search depth: moves planned ahead'],
+    E: ['Chess board: 8×8 grid', 'Current piece positions', 'Opponent moves and strategy', 'Clock time remaining'],
+    A: ['Move a piece to a valid square', 'Offer/accept draw', 'Resign game'],
+    S: ['Visual board state (all 64 squares)', 'Legal moves available', 'Clock time', 'Move history (for strategy)']
+  },
+  {
+    name:'Spam Filter', icon:'📧',
+    P: ['Precision: spam correctly blocked', 'Recall: no spam missed', 'F1 score: balance of both', 'Latency: filter speed'],
+    E: ['Email inbox: subject, body, sender', 'Email headers and metadata', 'Attachment types and content', 'Sender reputation data'],
+    A: ['Move to spam folder', 'Mark as safe (inbox)', 'Flag for review', 'Block sender'],
+    S: ['Email text content', 'Sender email/domain', 'Links and attachments', 'User interaction history']
+  }
+];
+
+function selectAgent(idx) {
+  currentAgent = idx;
+  currentPeas = -1;
+  activePeasCard = -1;
+  document.querySelectorAll('.agent-btn').forEach((b, i) => b.classList.toggle('sel', i === idx));
+  document.querySelectorAll('.peas-card').forEach(c => c.classList.remove('active-peas'));
+  document.getElementById('peas-detail').innerHTML = '<div style="font-size:var(--fs-sm);color:var(--text3);text-align:center;padding:var(--sp-md);">👆 Click a PEAS card above to see details for the selected agent</div>';
+}
+
+function activatePeas(idx) {
+  activePeasCard = idx;
+  document.querySelectorAll('.peas-card').forEach((c, i) => c.classList.toggle('active-peas', i === idx));
+  const agent = AGENTS_PEAS[currentAgent];
+  const keys = ['P','E','A','S'];
+  const labels = ['Performance Measure','Environment','Actuators','Sensors'];
+  const key = keys[idx];
+  const items = agent[key];
+  const detail = document.getElementById('peas-detail');
+  detail.innerHTML = `
+    <div style="font-weight:700;font-size:var(--fs-md);color:var(--ACCENT);margin-bottom:8px;">
+      ${agent.icon} ${agent.name} — ${labels[idx]}
+    </div>
+    <div style="display:flex;flex-direction:column;gap:6px;">
+      ${items.map(item => `
+        <div style="display:flex;align-items:flex-start;gap:8px;">
+          <span style="color:var(--ACCENT);flex-shrink:0;margin-top:1px;">▸</span>
+          <span style="font-size:var(--fs-sm);color:var(--text2);line-height:1.5;">${item}</span>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+// ══════════════════════════════════════════════
+// SCENE 3: Environment Types
+// ══════════════════════════════════════════════
+const ENV_DIMS = [
+  { id:'observable', icon:'👁️', label:'Observable', sub:'Fully ↔ Partially',
+    question:'Can the agent see the entire environment state?',
+    a:{ title:'Fully Observable', badge:'Complete View',
+        desc:'The agent has access to ALL relevant state at every moment. No need to guess or remember unseen parts — simplifies design greatly.',
+        ex:[{e:'♟️',t:'Chess','n':'All 64 squares always visible'},{e:'🎮',t:'Pac-Man',n:'Full grid is shown at once'}] },
+    b:{ title:'Partially Observable', badge:'Incomplete View',
+        desc:'Agent only sees part of the state. Must maintain an internal belief — a mental model of the unseen world — to compensate.',
+        ex:[{e:'🃏',t:'Poker',n:"Can't see opponents' cards"},{e:'🤖',t:'Roomba',n:'Only senses current room'}] },
+    spec:[{e:'♟️',t:'Chess',p:4},{e:'🎮',t:'Pac-Man',p:14},{e:'🏥',t:'Diagnose',p:52},{e:'🃏',t:'Poker',p:74},{e:'🚗',t:'Driving',p:91}]
+  },
+  { id:'deterministic', icon:'🎲', label:'Deterministic', sub:'Certain ↔ Random',
+    question:'Does every action always produce the same result?',
+    a:{ title:'Deterministic', badge:'Predictable',
+        desc:'The next state is fully determined by the current state + action. No randomness — perfect for planning and look-ahead search.',
+        ex:[{e:'♟️',t:'Chess',n:'Rules are perfectly fixed'},{e:'🧩',t:'Puzzle',n:'Same move, always same result'}] },
+    b:{ title:'Stochastic', badge:'Uncertain',
+        desc:'Outcomes have randomness. The same action may produce different results. Agent must reason about probabilities and distributions.',
+        ex:[{e:'🚗',t:'Driving',n:'Other drivers unpredictable'},{e:'🎰',t:'Casino',n:'Pure chance outcome'}] },
+    spec:[{e:'♟️',t:'Chess',p:3},{e:'🧩',t:'Puzzle',p:11},{e:'🏥',t:'Diagnose',p:44},{e:'📧',t:'Spam',p:60},{e:'🚗',t:'Driving',p:87}]
+  },
+  { id:'episodic', icon:'⏱️', label:'Episodic', sub:'Independent ↔ Linked',
+    question:'Do past actions affect future decisions?',
+    a:{ title:'Episodic', badge:'Independent Tasks',
+        desc:'Each task (episode) is completely independent. The agent just classifies or reacts — no memory of prior episodes changes its behaviour.',
+        ex:[{e:'📧',t:'Spam Filter',n:'Each email judged alone'},{e:'🔬',t:'Defect Detection',n:'Each part checked fresh'}] },
+    b:{ title:'Sequential', badge:'Long-term Planning',
+        desc:'Every action shapes future possibilities. Agent must plan a sequence of moves — short-term sacrifice may serve long-term gain.',
+        ex:[{e:'♟️',t:'Chess',n:'Each move changes the game'},{e:'🚗',t:'Self-Driving',n:'Route built step-by-step'}] },
+    spec:[{e:'📧',t:'Spam',p:5},{e:'🔬',t:'Defect',p:12},{e:'🏥',t:'Diagnose',p:38},{e:'🚗',t:'Driving',p:72},{e:'♟️',t:'Chess',p:95}]
+  },
+  { id:'dynamic', icon:'🏃', label:'Dynamic', sub:'Stable ↔ Changing',
+    question:'Does the environment change while the agent is thinking?',
+    a:{ title:'Static', badge:'World Waits',
+        desc:'The environment freezes while the agent deliberates. No time pressure from outside — take as long as needed to think.',
+        ex:[{e:'♟️',t:'Chess',n:'Board unchanged between turns'},{e:'📝',t:'Crossword',n:'Puzzle never changes itself'}] },
+    b:{ title:'Dynamic', badge:'Always Moving',
+        desc:'The world keeps changing whether or not the agent acts. Slow decisions can be catastrophic — requires fast, continuous responses.',
+        ex:[{e:'🚗',t:'Traffic',n:'Cars move while you plan'},{e:'🎯',t:'RTS Game',n:'Enemy acts in real time'}] },
+    spec:[{e:'♟️',t:'Chess',p:5},{e:'📝',t:'Crossword',p:13},{e:'🏥',t:'Diagnose',p:34},{e:'📧',t:'Spam',p:50},{e:'🚗',t:'Driving',p:93}]
+  },
+  { id:'discrete', icon:'🔢', label:'Discrete', sub:'Countable ↔ Infinite',
+    question:'Are the possible states and actions finite and countable?',
+    a:{ title:'Discrete', badge:'Finite Options',
+        desc:'A limited, countable set of states and actions. Easier to enumerate and compute. Classical AI algorithms like minimax thrive here.',
+        ex:[{e:'♟️',t:'Chess',n:'64 squares, 6 piece types'},{e:'🎮',t:'Grid Games',n:'Fixed moves: U/D/L/R'}] },
+    b:{ title:'Continuous', badge:'Infinite Range',
+        desc:'States or actions span an infinite real-valued range. Requires calculus, regression, or neural networks — not simple lookup tables.',
+        ex:[{e:'🚗',t:'Steering',n:'0–360° angle, infinite values'},{e:'🤖',t:'Robot Arm',n:'Joint angles are continuous'}] },
+    spec:[{e:'♟️',t:'Chess',p:4},{e:'🎮',t:'Grid Game',p:13},{e:'📧',t:'Spam',p:40},{e:'🏥',t:'Diagnose',p:57},{e:'🚗',t:'Driving',p:94}]
+  },
+  { id:'multiagent', icon:'👥', label:'Multi-Agent', sub:'Solo ↔ Shared World',
+    question:'Are there multiple agents acting in the same environment?',
+    a:{ title:'Single-Agent', badge:'Solo Actor',
+        desc:`Only one agent. All other objects are static environment. Simplest to design — no need to model others' intentions or reactions.`,
+        ex:[{e:'🏥',t:'Diagnosis',n:'One AI, no other agents'},{e:'📧',t:'Spam Filter',n:'Classifies on its own'}] },
+    b:{ title:'Multi-Agent', badge:'Shared World',
+        desc:`Multiple agents interact — cooperative (shared goals) or competitive (opposing goals). Each must model others' behaviour.`,
+        ex:[{e:'♟️',t:'Chess',n:'Two competing agents'},{e:'🚗',t:'Traffic',n:'All cars are agents'}] },
+    spec:[{e:'📧',t:'Spam',p:4},{e:'🏥',t:'Diagnose',p:9},{e:'🤖',t:'Roomba',p:28},{e:'🚗',t:'Traffic',p:78},{e:'♟️',t:'Chess',p:96}]
+  }
+];
+
+let activeDimIdx = 0;
+const visitedDims = new Set();
+
+function initEnvScene() {
+  buildEnvList();
+  buildEnvNav();
+  selectEnvDim(0);
+}
+
+function buildEnvList() {
+  const list = document.getElementById('env-dim-list');
+  if (!list) return;
+  list.innerHTML = '';
+  ENV_DIMS.forEach((d, i) => {
+    const row = document.createElement('div');
+    row.className = 'env-dim-row' + (i === 0 ? ' active' : '') + (visitedDims.has(i) ? ' done' : '');
+    row.id = 'edrow-' + i;
+    row.setAttribute('data-tip', d.sub);
+    row.onclick = () => selectEnvDim(i);
+    row.innerHTML = `<div class="env-dim-icon">${d.icon}</div><div><div class="env-dim-name">${d.label}</div><div class="env-dim-sub2">${d.sub}</div></div>`;
+    list.appendChild(row);
+  });
+}
+
+function buildEnvNav() {
+  const nav = document.getElementById('env-nav');
+  if (!nav) return;
+  nav.innerHTML = '';
+  ENV_DIMS.forEach((d, i) => {
+    const dot = document.createElement('div');
+    dot.className = 'env-nav-dot' + (i === 0 ? ' active' : '');
+    dot.id = 'envdot-' + i;
+    dot.title = d.label;
+    dot.textContent = d.icon;
+    dot.setAttribute('data-tip', d.label);
+    dot.onclick = () => selectEnvDim(i);
+    nav.appendChild(dot);
+  });
+}
+
+function selectEnvDim(i) {
+  activeDimIdx = i;
+  visitedDims.add(i);
+  const d = ENV_DIMS[i];
+
+  document.querySelectorAll('.env-dim-row').forEach((r, ri) => {
+    r.classList.toggle('active', ri === i);
+    if (visitedDims.has(ri)) r.classList.add('done');
+  });
+  document.querySelectorAll('.env-nav-dot').forEach((dot, di) => {
+    dot.classList.toggle('active', di === i);
+    if (visitedDims.has(di) && di !== i) dot.classList.add('visited');
+    if (di === i) dot.classList.remove('visited');
+  });
+
+  const qEl = document.getElementById('env-detail-q');
+  if (qEl) qEl.textContent = d.question;
+
+  const sideA = document.getElementById('env-side-a');
+  if (sideA) sideA.innerHTML = `
+    <div class="env-side-badge">✦ ${d.a.badge}</div>
+    <div class="env-side-title">${d.a.title}</div>
+    <div class="env-side-desc">${d.a.desc}</div>
+    <div>${d.a.ex.map(x=>`<div class="env-example-tag">${x.e} <strong>${x.t}</strong> — ${x.n}</div>`).join('')}</div>`;
+
+  const sideB = document.getElementById('env-side-b');
+  if (sideB) sideB.innerHTML = `
+    <div class="env-side-badge">✦ ${d.b.badge}</div>
+    <div class="env-side-title">${d.b.title}</div>
+    <div class="env-side-desc">${d.b.desc}</div>
+    <div>${d.b.ex.map(x=>`<div class="env-example-tag">${x.e} <strong>${x.t}</strong> — ${x.n}</div>`).join('')}</div>`;
+
+  const sp = document.getElementById('env-spectrum');
+  if (sp) {
+    const dotsHtml = d.spec.map(s => {
+      const hue = Math.round(220 - s.p * 1.8);
+      return `<div class="sdot" style="left:${s.p}%" title="${s.t}">
+        <div class="sdot-circle" style="background:hsl(${hue},68%,58%)">${s.e}</div>
+        <div class="sdot-name">${s.t}</div>
+      </div>`;
+    }).join('');
+    sp.innerHTML = `
+      <div style="font-size:var(--fs-xs);font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:5px;">Where do real agents fall on this dimension?</div>
+      <div class="spectrum-track"></div>
+      <div class="spectrum-dots-row">${dotsHtml}</div>
+      <div class="spectrum-axis" style="margin-top:18px;">
+        <span style="color:var(--blue2);">← ${d.a.title}</span>
+        <span style="color:var(--red);">${d.b.title} →</span>
+      </div>`;
+  }
+}
+
+// ══════════════════════════════════════════════
+// SCENE 4: Live Simulation (Vacuum World)
+// ══════════════════════════════════════════════
+const GRID_COLS = 6, GRID_ROWS = 5;
+let grid = [];
+let agentPos = {x:0, y:0};
+let agentDir = 0; // 0=right,1=down,2=left,3=up
+let simCanvas, simCtx;
+let cyclePhase = 0; // 0=percept, 1=think, 2=act
+let logEntries = [];
+let agentMemory = {}; // for model-based
+let agentGoalPath = []; // for goal-based
+let simRO = null;
+
+const DIRT_PROB = 0.45;
+
+function initGrid() {
+  grid = [];
+  for (let y = 0; y < GRID_ROWS; y++) {
+    grid[y] = [];
+    for (let x = 0; x < GRID_COLS; x++) {
+      grid[y][x] = Math.random() < DIRT_PROB ? 'dirty' : 'clean';
+    }
+  }
+  agentPos = {x: Math.floor(Math.random() * GRID_COLS), y: Math.floor(Math.random() * GRID_ROWS)};
+  agentMemory = {};
+  agentGoalPath = [];
+  simSteps = 0; simCleaned = 0; simScore = 0; cyclePhase = 0;
+  logEntries = [];
+  updateMetrics();
+}
+
+function countDirty() {
+  let d = 0;
+  for (let y = 0; y < GRID_ROWS; y++) for (let x = 0; x < GRID_COLS; x++) if (grid[y][x] === 'dirty') d++;
+  return d;
+}
+
+function addLog(type, msg) {
+  const t = String(simSteps).padStart(3,'0');
+  logEntries.unshift({t, type, msg});
+  if (logEntries.length > 20) logEntries.pop();
+  const container = document.getElementById('log-entries');
+  if (!container) return;
+  container.innerHTML = logEntries.map(e =>
+    `<div class="log-entry"><span class="log-time">[${e.t}]</span><span class="log-msg ${e.type}">${e.msg}</span></div>`
+  ).join('');
+}
+
+function agentStep() {
+  const {x, y} = agentPos;
+  cyclePhase = 0; // perceive
+  const dirty = grid[y][x] === 'dirty';
+  const isDark = document.documentElement.classList.contains('dark');
+  const stateEl = document.getElementById('metric-state');
+
+  // PERCEIVE
+  stateEl.textContent = 'PERCEIVE';
+  stateEl.style.color = 'var(--blue2)';
+  addLog('percept', `Percept: pos(${x},${y}) ${dirty?'DIRTY':'CLEAN'}`);
+  drawSim();
+
+  setTimeout(() => {
+    // THINK
+    cyclePhase = 1;
+    stateEl.textContent = 'THINK';
+    stateEl.style.color = 'var(--ACCENT)';
+    drawSim();
+
+    let action = '';
+    if (agentType === 'reflex') {
+      // Simple reflex: if dirty, clean; else move
+      action = dirty ? 'clean' : randomMove();
+      addLog('think', `Reflex: ${dirty?'→ CLEAN':'→ MOVE'}`);
+    } else if (agentType === 'model') {
+      // Model-based: remember visited cells
+      const key = `${x},${y}`;
+      agentMemory[key] = dirty ? 'was_dirty' : 'clean';
+      if (dirty) { action = 'clean'; }
+      else {
+        // Move to unknown cell if possible
+        const unknownDir = findUnknown();
+        action = unknownDir !== null ? unknownDir : randomMove();
+      }
+      addLog('think', `Model: known=${Object.keys(agentMemory).length} cells`);
+    } else {
+      // Goal-based: head toward nearest dirty cell
+      if (dirty) { action = 'clean'; }
+      else {
+        const target = findNearestDirty();
+        if (target) {
+          const dx = target.x - x, dy = target.y - y;
+          if (Math.abs(dx) >= Math.abs(dy)) action = dx > 0 ? 'right' : 'left';
+          else action = dy > 0 ? 'down' : 'up';
+          addLog('think', `Goal: target(${target.x},${target.y})`);
+        } else { action = randomMove(); addLog('think','Goal: grid clean!'); }
+      }
+    }
+
+    setTimeout(() => {
+      // ACT
+      cyclePhase = 2;
+      stateEl.textContent = 'ACT';
+      stateEl.style.color = 'var(--green)';
+      executeAction(action);
+      simSteps++;
+      updateMetrics();
+      drawSim();
+
+      setTimeout(() => {
+        stateEl.textContent = 'IDLE';
+        stateEl.style.color = 'var(--text2)';
+        cyclePhase = 0;
+        drawSim();
+      }, 200);
+    }, 300 / simSpeed);
+  }, 300 / simSpeed);
+}
+
+function randomMove() {
+  const moves = ['up','down','left','right'];
+  return moves[Math.floor(Math.random() * 4)];
+}
+
+function findUnknown() {
+  const dirs = [{d:'up',nx:agentPos.x,ny:agentPos.y-1},{d:'down',nx:agentPos.x,ny:agentPos.y+1},{d:'left',nx:agentPos.x-1,ny:agentPos.y},{d:'right',nx:agentPos.x+1,ny:agentPos.y}];
+  for (const {d,nx,ny} of dirs) {
+    if (nx >= 0 && nx < GRID_COLS && ny >= 0 && ny < GRID_ROWS) {
+      if (!agentMemory[`${nx},${ny}`]) return d;
+    }
+  }
+  return null;
+}
+
+function findNearestDirty() {
+  let best = null, bestDist = Infinity;
+  for (let y = 0; y < GRID_ROWS; y++) for (let x = 0; x < GRID_COLS; x++) {
+    if (grid[y][x] === 'dirty') {
+      const d = Math.abs(x - agentPos.x) + Math.abs(y - agentPos.y);
+      if (d < bestDist) { bestDist = d; best = {x,y}; }
+    }
+  }
+  return best;
+}
+
+function executeAction(action) {
+  const {x, y} = agentPos;
+  if (action === 'clean') {
+    if (grid[y][x] === 'dirty') {
+      grid[y][x] = 'clean'; simCleaned++; simScore += 10;
+      addLog('act', `ACT: CLEAN → +10 score`);
+      addLog('reward', `Reward: +10 (cleaned)`);
+    }
+  } else {
+    const moves = {up:{dx:0,dy:-1},down:{dx:0,dy:1},left:{dx:-1,dy:0},right:{dx:1,dy:0}};
+    const m = moves[action];
+    if (m) {
+      const nx = x + m.dx, ny = y + m.dy;
+      if (nx >= 0 && nx < GRID_COLS && ny >= 0 && ny < GRID_ROWS) {
+        agentPos = {x:nx, y:ny};
+        simScore -= 1;
+        addLog('act', `ACT: MOVE ${action.toUpperCase()}`);
+      } else {
+        addLog('act', `ACT: BLOCKED (boundary)`);
+      }
+    }
+  }
+}
+
+function updateMetrics() {
+  document.getElementById('metric-steps').textContent = simSteps;
+  document.getElementById('metric-cleaned').textContent = simCleaned;
+  const scoreEl = document.getElementById('metric-score');
+  scoreEl.textContent = simScore;
+  scoreEl.style.color = simScore >= 0 ? 'var(--green)' : 'var(--red)';
+}
+
+function setupSimCanvas() {
+  simCanvas = document.getElementById('sim-canvas');
+  if (!simCanvas) return;
+  if (simRO) simRO.disconnect();
+  let pendingSim = false;
+  simRO = new ResizeObserver(() => {
+    if (pendingSim) return;
+    pendingSim = true;
+    requestAnimationFrame(() => { pendingSim = false; drawSim(); });
+  });
+  simRO.observe(simCanvas.parentElement);
+  initGrid();
+  drawSim();
+}
+
+// Home mess items — each cell gets a deterministic mess emoji based on position
+const MESS_EMOJIS = ['🧦','🍪','☕','🧸','📰','🥤','🍕','👟','🎮','🌿','📦','🧃'];
+function messEmoji(x, y) {
+  return MESS_EMOJIS[(x * 7 + y * 3) % MESS_EMOJIS.length];
+}
+
+// Draw RoboClean — a proper circular robot vacuum
+function drawRoboClean(ctx, cx, cy, r, phase, isDark) {
+  const phaseColors = ['#5b8df8','#7c3aed','#059669'];
+  const col = phaseColors[phase] || phaseColors[0];
+
+  ctx.save();
+
+  // Glow halo via shadow only
+  ctx.shadowBlur = 18;
+  ctx.shadowColor = col + '88';
+
+  // Body — flat circular disc
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fillStyle = isDark ? '#1e2a4a' : '#e8eeff';
+  ctx.fill();
+  ctx.strokeStyle = col;
+  ctx.lineWidth = Math.max(2, r * 0.09);
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // Bump sensor arc (front)
+  const t = Date.now() * 0.002;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r * 0.92, -0.6, 0.6);
+  ctx.strokeStyle = isDark ? '#90b8ff' : '#2254d4';
+  ctx.lineWidth = Math.max(1.5, r * 0.06);
+  ctx.stroke();
+
+  // Spinning brush indicator (rotating line)
+  const spinAngle = (Date.now() * 0.004) % (Math.PI * 2);
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(cx + Math.cos(spinAngle) * r * 0.55, cy + Math.sin(spinAngle) * r * 0.55);
+  ctx.strokeStyle = col;
+  ctx.lineWidth = Math.max(2, r * 0.07);
+  ctx.lineCap = 'round';
+  ctx.stroke();
+  // Opposite brush
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(cx + Math.cos(spinAngle + Math.PI) * r * 0.45, cy + Math.sin(spinAngle + Math.PI) * r * 0.45);
+  ctx.strokeStyle = isDark ? '#8a9acc' : '#7c9acc';
+  ctx.lineWidth = Math.max(1.5, r * 0.055);
+  ctx.stroke();
+
+  // Center dot / eye
+  ctx.beginPath();
+  ctx.arc(cx, cy, r * 0.18, 0, Math.PI * 2);
+  ctx.fillStyle = col;
+  ctx.fill();
+
+  // Small LED dot (top)
+  const ledPulse = 0.6 + 0.4 * Math.sin(Date.now() * 0.006);
+  ctx.beginPath();
+  ctx.arc(cx, cy - r * 0.62, r * 0.1, 0, Math.PI * 2);
+  ctx.fillStyle = phase === 2 ? `rgba(5,150,105,${ledPulse})` :
+                  phase === 1 ? `rgba(124,58,237,${ledPulse})` :
+                                `rgba(91,141,248,${ledPulse})`;
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawSim() {
+  if (!simCanvas) return;
+  const parent = simCanvas.parentElement;
+  const dpr = window.devicePixelRatio || 1;
+  const W = parent.clientWidth, H = parent.clientHeight;
+  if (W <= 0 || H <= 0) return;
+  const tw = Math.round(W * dpr), th = Math.round(H * dpr);
+  if (simCanvas.width !== tw || simCanvas.height !== th) {
+    simCanvas.width = tw; simCanvas.height = th;
+  }
+  const ctx = simCanvas.getContext('2d');
+  ctx.save();
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0,0,W,H);
+
+  const isDark = document.documentElement.classList.contains('dark');
+  const cellW = W / GRID_COLS, cellH = H / GRID_ROWS;
+  const pad = 3;
+
+  // Floor background
+  ctx.fillStyle = isDark ? '#0c1020' : '#f5f0e8';
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle floor tile pattern
+  ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.06)';
+  ctx.lineWidth = 0.5;
+  for (let gx = 0; gx <= GRID_COLS; gx++) {
+    ctx.beginPath(); ctx.moveTo(gx * cellW, 0); ctx.lineTo(gx * cellW, H); ctx.stroke();
+  }
+  for (let gy = 0; gy <= GRID_ROWS; gy++) {
+    ctx.beginPath(); ctx.moveTo(0, gy * cellH); ctx.lineTo(W, gy * cellH); ctx.stroke();
+  }
+
+  // Draw cells
+  for (let y = 0; y < GRID_ROWS; y++) {
+    for (let x = 0; x < GRID_COLS; x++) {
+      const cx = x * cellW + pad, cy = y * cellH + pad;
+      const cw = cellW - pad*2, ch = cellH - pad*2;
+      const isDirty = grid[y][x] === 'dirty';
+
+      // Cell background
+      if (isDirty) {
+        ctx.fillStyle = isDark ? 'rgba(180,100,20,0.22)' : 'rgba(200,150,80,0.18)';
+      } else {
+        ctx.fillStyle = isDark ? 'rgba(5,150,105,0.07)' : 'rgba(240,255,245,0.9)';
+      }
+      roundRect(ctx, cx, cy, cw, ch, 7);
+      ctx.fill();
+
+      // Cell border
+      ctx.strokeStyle = isDirty
+        ? (isDark ? 'rgba(180,120,30,0.45)' : 'rgba(180,120,30,0.3)')
+        : (isDark ? '#1a2540' : '#dde4f0');
+      ctx.lineWidth = 1;
+      roundRect(ctx, cx, cy, cw, ch, 7);
+      ctx.stroke();
+
+      const cx2 = cx + cw/2, cy2 = cy + ch/2;
+      const fs = Math.min(cw, ch) * 0.38;
+
+      if (isDirty) {
+        // Mess emoji
+        ctx.font = `${fs}px serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(messEmoji(x, y), cx2, cy2);
+        // Small dirt scatter dots
+        ctx.fillStyle = isDark ? 'rgba(180,120,30,0.5)' : 'rgba(140,90,30,0.4)';
+        [[cx2-fs*0.55, cy2+fs*0.35],[cx2+fs*0.5, cy2-fs*0.4],[cx2-fs*0.2, cy2-fs*0.55]].forEach(([dx,dy]) => {
+          ctx.beginPath(); ctx.arc(dx, dy, Math.max(1.5, fs*0.08), 0, Math.PI*2); ctx.fill();
+        });
+      } else {
+        // Clean sparkle ✨
+        const sparkSize = Math.max(2, fs * 0.18);
+        const sparkCol = isDark ? 'rgba(45,212,160,0.55)' : 'rgba(5,150,105,0.4)';
+        [[0,-1],[0.7,0.7],[-0.7,0.7]].forEach(([sx,sy]) => {
+          ctx.fillStyle = sparkCol;
+          ctx.beginPath();
+          ctx.arc(cx2 + sx*sparkSize*2, cy2 + sy*sparkSize*2, sparkSize, 0, Math.PI*2);
+          ctx.fill();
+        });
+      }
+
+      // Memory indicator (model-based agent)
+      if (agentType === 'model' && agentMemory[`${x},${y}`]) {
+        ctx.fillStyle = isDark ? 'rgba(124,58,237,0.55)' : 'rgba(124,58,237,0.35)';
+        ctx.beginPath();
+        ctx.arc(cx + cw - 7, cy + 7, 3.5, 0, Math.PI*2);
+        ctx.fill();
+      }
+    }
+  }
+
+  // Draw RoboClean agent
+  const ax = agentPos.x * cellW + cellW/2;
+  const ay = agentPos.y * cellH + cellH/2;
+  const robotR = Math.min(cellW, cellH) * 0.36;
+
+  // Suction trail (wake effect behind robot)
+  if (cyclePhase === 2) {
+    const grad = ctx.createRadialGradient(ax, ay, 0, ax, ay, robotR * 2.2);
+    grad.addColorStop(0, 'rgba(5,150,105,0.18)');
+    grad.addColorStop(1, 'rgba(5,150,105,0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(ax, ay, robotR * 2.2, 0, Math.PI*2);
+    ctx.fill();
+  }
+
+  drawRoboClean(ctx, ax, ay, robotR, cyclePhase, isDark);
+
+  // Phase label
+  const phaseLabels = ['PERCEIVE','THINK','ACT'];
+  const phaseColors = ['#5b8df8','#7c3aed','#059669'];
+  const lblSize = Math.max(8, robotR * 0.55);
+  ctx.font = `bold ${lblSize}px Space Grotesk`;
+  ctx.fillStyle = phaseColors[cyclePhase];
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'bottom';
+  const labelY = agentPos.y * cellH + pad + 1;
+  ctx.fillText(phaseLabels[cyclePhase], ax, Math.max(lblSize + 2, labelY));
+
+  // Sensor rays during perceive phase
+  if (cyclePhase === 0) {
+    const {x, y} = agentPos;
+    [{dx:0,dy:0},{dx:1,dy:0},{dx:-1,dy:0},{dx:0,dy:1},{dx:0,dy:-1}].forEach(({dx,dy}) => {
+      const nx = x+dx, ny = y+dy;
+      if (nx >= 0 && nx < GRID_COLS && ny >= 0 && ny < GRID_ROWS) {
+        const tx = nx * cellW + cellW/2, ty = ny * cellH + cellH/2;
+        ctx.save();
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(tx, ty);
+        ctx.setLineDash([3,3]);
+        ctx.strokeStyle = 'rgba(91,141,248,0.5)';
+        ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.restore();
+      }
+    });
+  }
+
+  // Legend bar
+  const legendY = H - 5;
+  const lfs = Math.max(9, Math.min(W*0.021, 11));
+  ctx.font = `${lfs}px Space Grotesk`;
+  ctx.textBaseline = 'bottom';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = isDark ? 'rgba(220,160,60,0.9)' : 'rgba(140,80,10,0.9)';
+  ctx.fillText('🧦 Messy', 7, legendY);
+  ctx.fillStyle = isDark ? 'rgba(45,212,160,0.9)' : 'rgba(5,120,80,0.9)';
+  ctx.fillText('✨ Clean', 90, legendY);
+  if (agentType === 'model') {
+    ctx.fillStyle = isDark ? 'rgba(124,58,237,0.9)' : 'rgba(100,30,200,0.9)';
+    ctx.fillText('● Mapped', 165, legendY);
+  }
+  const d = countDirty();
+  ctx.textAlign = 'right';
+  ctx.fillStyle = d > 0 ? 'var(--yellow)' : 'var(--green)';
+  ctx.fillText(d > 0 ? `${d} messy rooms` : '🏠 All spotless!', W - 7, legendY);
+  ctx.restore();
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function togglePlay() {
+  simPlaying = !simPlaying;
+  document.getElementById('playBtn').textContent = simPlaying ? '⏸ Pause' : '▶ Play';
+  if (simPlaying) runSimLoop();
+  else clearTimeout(simTimer);
+}
+
+function runSimLoop() {
+  if (!simPlaying) return;
+  const delay = 1200 / simSpeed;
+  simTimer = setTimeout(() => {
+    agentStep();
+    if (countDirty() === 0) {
+      simPlaying = false;
+      document.getElementById('playBtn').textContent = '▶ Play';
+      document.getElementById('metric-state').textContent = 'DONE ✓';
+      document.getElementById('metric-state').style.color = 'var(--green)';
+      addLog('act', '🎉 All cells cleaned!');
+      // Record this agent's result
+      agentResults[agentType] = { steps: simSteps, score: simScore, cleaned: simCleaned };
+      updateAgentPill(agentType, 'done');
+      // Check if all 3 done
+      const doneCount = Object.values(agentResults).filter(v => v !== null).length;
+      if (doneCount === 3) {
+        setTimeout(() => showComparisonChart(), 600);
+      }
+      // Re-enable navigation so user isn't stuck
+      document.getElementById('prevBtn').disabled = false;
+      document.getElementById('nextBtn').disabled = false;
+      document.getElementById('nextBtn').textContent = '↺ Start Over';
+      return;
+    }
+    runSimLoop();
+  }, delay + 900 / simSpeed);
+}
+
+function stepOnce() {
+  if (!simPlaying) agentStep();
+}
+
+function resetSim() {
+  simPlaying = false;
+  clearTimeout(simTimer);
+  document.getElementById('playBtn').textContent = '▶ Play';
+  document.getElementById('metric-state').textContent = 'IDLE';
+  document.getElementById('metric-state').style.color = 'var(--text2)';
+  // Restore nav to correct state for step 4 (last step)
+  document.getElementById('prevBtn').disabled = false;
+  document.getElementById('nextBtn').disabled = true;
+  initGrid();
+  drawSim();
+}
+
+function updateSpeed(val) {
+  simSpeed = parseInt(val);
+  document.getElementById('speedVal').textContent = val + '×';
+}
+
+function changeAgentType(val) {
+  agentType = val;
+  resetSim();
+  // Mark new pill as active if not done
+  ['reflex','model','goal'].forEach(t => {
+    const p = document.getElementById('pill-' + t);
+    if (!p) return;
+    p.classList.remove('active');
+    if (t === val && !agentResults[t]) p.classList.add('active');
+  });
+}
+
+// ══════════════════════════════════════════════
+// AGENT COMPARISON CHART
+// ══════════════════════════════════════════════
+function updateAgentPill(type, state) {
+  const p = document.getElementById('pill-' + type);
+  if (!p) return;
+  const r = agentResults[type];
+  p.classList.remove('active');
+  if (state === 'done') {
+    p.classList.add('done');
+    p.querySelector('.pill-status').textContent = `✓ ${r.score}pts`;
+  }
+}
+
+function showComparisonChart() {
+  const overlay = document.getElementById('chart-overlay');
+  overlay.style.display = 'flex';
+  const canvas = document.getElementById('compare-canvas');
+  if (chartRO) chartRO.disconnect();
+  let pending = false;
+  chartRO = new ResizeObserver(() => {
+    if (pending) return; pending = true;
+    requestAnimationFrame(() => { pending = false; drawCompareChart(); });
+  });
+  chartRO.observe(canvas.parentElement);
+  drawCompareChart();
+  updateChartVerdict();
+}
+
+function closeChart() {
+  const overlay = document.getElementById('chart-overlay');
+  if (overlay) overlay.style.display = 'none';
+  if (chartRO) { chartRO.disconnect(); chartRO = null; }
+}
+
+function drawCompareChart() {
+  const canvas = document.getElementById('compare-canvas');
+  if (!canvas) return;
+  const parent = canvas.parentElement;
+  const W = parent.clientWidth, H = parent.clientHeight;
+  if (W <= 0 || H <= 0) return;
+  const dpr = window.devicePixelRatio || 1;
+  const tw = Math.round(W * dpr), th = Math.round(H * dpr);
+  if (canvas.width !== tw || canvas.height !== th) { canvas.width = tw; canvas.height = th; }
+  const ctx = canvas.getContext('2d');
+  ctx.save(); ctx.scale(dpr, dpr); ctx.clearRect(0, 0, W, H);
+
+  const isDark = document.documentElement.classList.contains('dark');
+  const types = ['reflex', 'model', 'goal'];
+  const labels = ['⚡ Simple Reflex', '🗺️ Model-Based', '🎯 Goal-Based'];
+  const colors = ['#5b8df8', '#7c3aed', '#059669'];
+  const colorsDim = ['rgba(91,141,248,.18)', 'rgba(124,58,237,.18)', 'rgba(5,150,105,.18)'];
+
+  // Metrics to display
+  const metrics = [
+    { key: 'score', label: 'Score', higher: true },
+    { key: 'cleaned', label: 'Cells Cleaned', higher: true },
+    { key: 'steps', label: 'Steps Taken', higher: false },
+  ];
+
+  const PAD_L = 110, PAD_R = 16, PAD_T = 36, PAD_B = 28;
+  const chartW = W - PAD_L - PAD_R;
+  const metricH = (H - PAD_T - PAD_B) / metrics.length;
+  const BAR_H = Math.min(metricH * 0.18, 14);
+  const BAR_GAP = 3;
+  const GROUP_H = (BAR_H + BAR_GAP) * types.length;
+
+  // Title
+  ctx.font = `600 ${Math.max(10, W * 0.025)}px Space Grotesk`;
+  ctx.fillStyle = isDark ? '#eef0ff' : '#0a0e28';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+
+  metrics.forEach((metric, mi) => {
+    const vals = types.map(t => agentResults[t] ? agentResults[t][metric.key] : 0);
+    const maxVal = Math.max(...vals, 1);
+    const my = PAD_T + mi * metricH;
+
+    // Metric label
+    ctx.font = `700 ${Math.max(9, W * 0.022)}px Space Grotesk`;
+    ctx.fillStyle = isDark ? '#8a9acc' : '#3a4870';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(metric.label, 4, my + GROUP_H / 2 + 2);
+
+    // Grid line
+    ctx.beginPath();
+    ctx.moveTo(PAD_L, my); ctx.lineTo(PAD_L + chartW, my);
+    ctx.strokeStyle = isDark ? 'rgba(36,48,96,.6)' : 'rgba(196,205,240,.6)';
+    ctx.lineWidth = 1; ctx.stroke();
+
+    types.forEach((type, ti) => {
+      const val = agentResults[type] ? agentResults[type][metric.key] : 0;
+      const barW = (val / maxVal) * chartW;
+      const by = my + ti * (BAR_H + BAR_GAP) + (metricH - GROUP_H) / 2;
+      const isWinner = metric.higher ? val === Math.max(...vals) : val === Math.min(...vals.filter(v => v > 0));
+
+      // BG track
+      roundRect(ctx, PAD_L, by, chartW, BAR_H, 4);
+      ctx.fillStyle = colorsDim[ti]; ctx.fill();
+
+      // Bar
+      if (barW > 0) {
+        roundRect(ctx, PAD_L, by, barW, BAR_H, 4);
+        ctx.fillStyle = colors[ti]; ctx.fill();
+      }
+
+      // Winner star
+      if (isWinner && barW > 0) {
+        ctx.font = `${BAR_H * 1.1}px serif`;
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText('★', PAD_L + barW + 4, by + BAR_H / 2);
+      }
+
+      // Value label
+      ctx.font = `600 ${Math.max(8, BAR_H * 0.82)}px Fira Code`;
+      ctx.fillStyle = isDark ? 'rgba(238,240,255,.8)' : 'rgba(10,14,40,.7)';
+      ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      ctx.fillText(val, PAD_L - 4, by + BAR_H / 2);
+    });
+
+    // Agent name labels (only on first metric)
+    if (mi === 0) {
+      types.forEach((type, ti) => {
+        const by = my + ti * (BAR_H + BAR_GAP) + (metricH - GROUP_H) / 2;
+        ctx.font = `${Math.max(8, BAR_H * 0.78)}px serif`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const dot = ['⚡','🗺️','🎯'][ti];
+        ctx.fillText(dot, PAD_L - 90, by + BAR_H / 2);
+        ctx.font = `600 ${Math.max(7, BAR_H * 0.72)}px Space Grotesk`;
+        ctx.fillStyle = colors[ti]; ctx.textAlign = 'left';
+        ctx.fillText(['Simple Reflex','Model-Based','Goal-Based'][ti], PAD_L - 80, by + BAR_H / 2);
+      });
+    }
+  });
+
+  // Bottom axis
+  ctx.beginPath();
+  ctx.moveTo(PAD_L, H - PAD_B); ctx.lineTo(PAD_L + chartW, H - PAD_B);
+  ctx.strokeStyle = isDark ? '#344080' : '#c4cdf0'; ctx.lineWidth = 1.5; ctx.stroke();
+
+  ctx.restore();
+}
+
+function updateChartVerdict() {
+  const r = agentResults;
+  const scores = { reflex: r.reflex.score, model: r.model.score, goal: r.goal.score };
+  const steps  = { reflex: r.reflex.steps,  model: r.model.steps,  goal: r.goal.steps };
+  const names  = { reflex:'Simple Reflex', model:'Model-Based', goal:'Goal-Based' };
+  const bestScore = Object.entries(scores).sort((a,b) => b[1]-a[1])[0];
+  const fewest   = Object.entries(steps).sort((a,b) => a[1]-b[1])[0];
+  const el = document.getElementById('chart-verdict');
+  el.innerHTML = `
+    <strong style="color:var(--green);">★ Highest score:</strong> ${names[bestScore[0]]} (${bestScore[1]} pts) &nbsp;·&nbsp;
+    <strong style="color:var(--ACCENT);">★ Most efficient:</strong> ${names[fewest[0]]} (${fewest[1]} steps)
+    <br><span style="font-size:var(--fs-xs);opacity:.75;">Goal-Based plans ahead to minimise steps. Model-Based remembers visited cells. Simple Reflex reacts without memory.</span>
+  `;
+}
+
+// ══════════════════════════════════════════════
+// CHALLENGE MODE
+// ══════════════════════════════════════════════
+const QUESTIONS = [
+  {
+    text:'A self-driving car perceives road signs and controls steering. What are the steering controls called?',
+    opts:['Sensors','Actuators','Performance measures','Percepts'],
+    ans:1,
+    fb:'Actuators are the components that let an agent act on the environment — like a steering wheel, brake, or accelerator.'
+  },
+  {
+    text:'In a chess game, both players are AI agents competing against each other. What type of environment is this?',
+    opts:['Single-agent','Multi-agent','Episodic','Continuous'],
+    ans:1,
+    fb:'Multi-agent environments have two or more agents interacting — they can be competitive (chess) or cooperative.'
+  },
+  {
+    text:'A spam filter classifies each email independently — past emails don\'t affect future decisions. What property is this?',
+    opts:['Sequential','Deterministic','Episodic','Observable'],
+    ans:2,
+    fb:'Episodic environments have independent episodes — each email stands alone. Chess is sequential because moves build on each other.'
+  },
+  {
+    text:'The PEAS framework stands for:',
+    opts:['Perception, Execution, Action, Search','Performance, Environment, Actuators, Sensors','Planning, Evaluation, Agent, State','Process, Evaluate, Act, Sense'],
+    ans:1,
+    fb:'PEAS = Performance measure + Environment + Actuators + Sensors. It\'s the design blueprint for any intelligent agent.'
+  },
+  {
+    text:'A robot vacuum can only see the current room, not the whole house. What type of observability is this?',
+    opts:['Fully observable','Partially observable','Deterministic','Episodic'],
+    ans:1,
+    fb:'Partially observable means the agent can\'t see the full state. The vacuum doesn\'t know if other rooms are dirty.'
+  },
+  {
+    text:'In the Perceive → Think → Act cycle, what does the agent do FIRST?',
+    opts:['Choose an action','Update its knowledge base','Perceive the environment','Execute a physical action'],
+    ans:2,
+    fb:'The cycle always starts with Perceive — the agent must first gather information (percepts) before it can think or act.'
+  }
+];
+
+let chIdx = 0, chScore = 0, chAnswered = false;
+
+function startChallenge() {
+  chIdx = 0; chScore = 0; chAnswered = false;
+  document.getElementById('challenge-result').style.display = 'none';
+  document.getElementById('challenge-wrap').style.display = 'flex';
+  document.getElementById('ch-next-btn').style.display = 'none';
+  showQuestion(0);
+  // Switch to challenge scene
+  document.querySelectorAll('.scene').forEach((el, i) => el.classList.toggle('active', i === 5));
+}
+
+function showQuestion(idx) {
+  const q = QUESTIONS[idx];
+  chAnswered = false;
+  document.getElementById('chq-num').textContent = `QUESTION ${idx + 1} OF ${QUESTIONS.length}`;
+  document.getElementById('chq-text').textContent = q.text;
+  document.getElementById('ch-progress').textContent = `Question ${idx+1} of ${QUESTIONS.length}`;
+  document.getElementById('chq-fb').style.display = 'none';
+  document.getElementById('ch-next-btn').style.display = 'none';
+  const optsEl = document.getElementById('chq-options');
+  optsEl.innerHTML = '';
+  q.opts.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'chq-opt';
+    btn.textContent = opt;
+    btn.onclick = () => answerQ(i);
+    optsEl.appendChild(btn);
+  });
+  updateChScore();
+}
+
+function answerQ(idx) {
+  if (chAnswered) return;
+  chAnswered = true;
+  const q = QUESTIONS[chIdx];
+  const opts = document.querySelectorAll('.chq-opt');
+  opts.forEach((b, i) => {
+    b.disabled = true;
+    if (i === q.ans) b.classList.add('correct');
+    else if (i === idx && i !== q.ans) b.classList.add('wrong');
+  });
+  if (idx === q.ans) chScore++;
+  updateChScore();
+  const fb = document.getElementById('chq-fb');
+  fb.style.display = 'block';
+  fb.textContent = (idx === q.ans ? '✓ ' : '✗ ') + q.fb;
+  fb.style.background = idx === q.ans ? 'rgba(5,150,105,0.1)' : 'rgba(220,38,38,0.08)';
+  fb.style.borderColor = idx === q.ans ? 'var(--green)' : 'var(--red)';
+  fb.style.color = idx === q.ans ? 'var(--green)' : 'var(--red)';
+  document.getElementById('ch-next-btn').style.display = 'block';
+  document.getElementById('ch-next-btn').textContent = chIdx < QUESTIONS.length - 1 ? 'Next Question →' : 'See Results';
+}
+
+function nextChallenge() {
+  chIdx++;
+  if (chIdx >= QUESTIONS.length) {
+    showResult();
+  } else {
+    showQuestion(chIdx);
+  }
+}
+
+function showResult() {
+  document.getElementById('challenge-wrap').style.display = 'none';
+  const resultEl = document.getElementById('challenge-result');
+  resultEl.style.display = 'flex';
+  const pct = chScore / QUESTIONS.length;
+  document.getElementById('result-badge').textContent = pct >= 0.8 ? '🏆' : pct >= 0.5 ? '⭐' : '💪';
+  document.getElementById('result-title').textContent = pct >= 0.8 ? 'Excellent Work!' : pct >= 0.5 ? 'Good Progress!' : 'Keep Learning!';
+  document.getElementById('result-sub').textContent = `You scored ${chScore} out of ${QUESTIONS.length} questions`;
+}
+
+function updateChScore() {
+  document.getElementById('ch-score').textContent = `${chScore} / ${QUESTIONS.length}`;
+}
+
+function resetChallenge() {
+  challengeMode = false;
+  document.getElementById('challengeBtn').classList.remove('active');
+  goToStep(0);
+}
+
+// ══════════════════════════════════════════════
+// HEADER BUTTONS
+// ══════════════════════════════════════════════
+document.getElementById('challengeBtn').addEventListener('click', () => {
+  challengeMode = !challengeMode;
+  document.getElementById('challengeBtn').classList.toggle('active', challengeMode);
+  if (challengeMode) {
+    startChallenge();
+    document.getElementById('sim-controls').style.display = 'none';
+    document.getElementById('prevBtn').disabled = true;
+    document.getElementById('nextBtn').disabled = true;
+  } else {
+    resetChallenge();
+  }
+});
+
+document.getElementById('themeBtn').addEventListener('click', () => {
+  const dark = document.documentElement.classList.toggle('dark');
+  document.getElementById('themeBtn').textContent = dark ? '☀️' : '🌙';
+  drawSim();
+  if (currentStep === 1) drawEnvCanvas(null);
+});
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+  // Full reset
+  if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+  clearTimeout(simTimer);
+  simPlaying = false;
+  challengeMode = false;
+  document.getElementById('challengeBtn').classList.remove('active');
+  document.getElementById('themeBtn').textContent = document.documentElement.classList.contains('dark') ? '☀️' : '🌙';
+  document.querySelectorAll('.pulse-ring,.blink-border').forEach(el => el.classList.remove('pulse-ring','blink-border'));
+  document.querySelectorAll('.ov-card').forEach(c => c.classList.remove('hl'));
+  document.querySelectorAll('.acomp').forEach(c => c.classList.remove('lit'));
+  document.getElementById('comp-detail').style.display = 'none';
+  document.querySelectorAll('.peas-card').forEach(c => c.classList.remove('active-peas'));
+  document.querySelectorAll('.env-type-card').forEach(c => c.classList.remove('flipped'));
+  document.getElementById('peas-detail').innerHTML = '<div style="font-size:var(--fs-sm);color:var(--text3);text-align:center;padding:var(--sp-md);">👆 Click a PEAS card above to see details for the selected agent</div>';
+  document.getElementById('agentTypeSelect').value = 'reflex';
+  agentType = 'reflex';
+  document.getElementById('speedSlider').value = 2;
+  document.getElementById('speedVal').textContent = '2×';
+  simSpeed = 2;
+  document.getElementById('playBtn').textContent = '▶ Play';
+  document.getElementById('metric-state').textContent = 'IDLE';
+  document.getElementById('metric-state').style.color = 'var(--text2)';
+  agentResults.reflex = null; agentResults.model = null; agentResults.goal = null;
+  ['reflex','model','goal'].forEach(t => {
+    const p = document.getElementById('pill-'+t);
+    if (!p) return;
+    p.classList.remove('done','active');
+    p.querySelector('.pill-status').textContent = 'not run';
+  });
+  const firstPill = document.getElementById('pill-reflex');
+  if (firstPill) firstPill.classList.add('active');
+  closeChart();
+  selectAgent(0);
+  goToStep(0);
+  document.querySelector('.ov-card').classList.add('pulse-ring');
+});
+
+// Keyboard navigation
+document.addEventListener('keydown', e => {
+  if (challengeMode) return;
+  if (e.key === 'ArrowRight') goNext();
+  if (e.key === 'ArrowLeft') goPrev();
+});
+
+// ══════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════
+window.addEventListener('load', () => {
+  updateNarration(0);
+  document.querySelector('.ov-card').classList.add('pulse-ring');
+});
+</script>
+</body>
+</html>

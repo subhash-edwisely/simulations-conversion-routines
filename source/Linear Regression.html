@@ -1,0 +1,1461 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"/>
+<title>Linear Regression</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+
+/* ── TOKENS ── */
+:root{
+  --bg:#f0f4ff; --bg2:#e4eaf8; --bg3:#d8e0f4;
+  --card:#ffffff; --card2:#f5f7ff;
+  --border:#c8d3ee; --border2:#a8b8e0;
+  --text:#0c1736; --text2:#3d4f7a; --text3:#7d8db8;
+  --blue:#1a4fd6; --blue2:#2563eb; --blue3:#4f83f5; --blue4:#93bbff;
+  --green:#047857; --green2:#059669; --green3:#6ee7b7;
+  --red:#dc2626; --red2:#fca5a5;
+  --amber:#d97706; --amber2:#fcd34d;
+  --purple:#6d28d9; --purple2:#c4b5fd;
+  --ACCENT:#2563eb;
+  --glow:rgba(37,99,235,.18);
+  --sh1:0 1px 4px rgba(26,79,214,.08);
+  --sh2:0 4px 20px rgba(26,79,214,.12);
+  --sh3:0 8px 40px rgba(26,79,214,.18);
+}
+html.dark{
+  --bg:#07091a; --bg2:#0d1128; --bg3:#131830;
+  --card:#0f1428; --card2:#141d38;
+  --border:#1a2848; --border2:#243660;
+  --text:#dde8ff; --text2:#6070a8; --text3:#2e3d60;
+  --blue:#4d8bff; --blue2:#60a5fa; --blue3:#93bbff; --blue4:#bcd4ff;
+  --green:#059669; --green2:#10b981; --green3:#34d399;
+  --red:#f87171; --red2:#7f1d1d;
+  --amber:#fbbf24; --amber2:#78350f;
+  --purple:#a78bfa; --purple2:#4c1d95;
+  --ACCENT:#60a5fa;
+  --glow:rgba(96,165,250,.18);
+  --sh1:0 1px 4px rgba(0,0,0,.3);
+  --sh2:0 4px 20px rgba(0,0,0,.38);
+  --sh3:0 8px 40px rgba(0,0,0,.55);
+}
+
+/* ── BASE ── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html,body{width:100%;height:100%;overflow:hidden;
+  font-family:'Space Grotesk',sans-serif;
+  background:var(--bg);color:var(--text);}
+button{font-family:'Space Grotesk',sans-serif;cursor:pointer;}
+
+/* ── APP GRID (5 rows: hdr / stepbar / instrbar / 1fr main / — no bottom bar) ── */
+#app{
+  display:grid;
+  grid-template-rows:auto auto auto 1fr;
+  height:100dvh;overflow:hidden;
+}
+
+/* ── HEADER ── */
+#hdr{
+  background:var(--card);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;padding:0 14px;gap:10px;
+  height:46px;box-shadow:var(--sh1);z-index:10;
+}
+.hbadge{
+  width:32px;height:32px;border-radius:9px;flex-shrink:0;
+  background:linear-gradient(135deg,var(--blue),var(--blue3));
+  display:flex;align-items:center;justify-content:center;font-size:16px;
+}
+.htit{font-size:clamp(12px,1.5vw,15px);font-weight:800;
+  color:var(--text);letter-spacing:-.02em;line-height:1.1;}
+.hsub{font-size:clamp(10px,1.1vw,12px);color:var(--text3);display:none;}
+.hright{margin-left:auto;display:flex;align-items:center;gap:5px;}
+.hb{height:28px;padding:0 10px;border-radius:7px;
+  border:1px solid var(--border);background:var(--bg2);
+  color:var(--text2);font-size:clamp(10px,1.1vw,12px);
+  font-weight:600;transition:.15s;}
+.hb:hover{background:var(--ACCENT);color:#fff;border-color:var(--ACCENT);}
+.tb{width:28px;height:28px;border-radius:7px;
+  border:1px solid var(--border);background:var(--bg2);
+  font-size:14px;display:flex;align-items:center;justify-content:center;
+  transition:.15s;}
+.tb:hover{background:var(--ACCENT);color:#fff;border-color:var(--ACCENT);}
+/* drawer button — hidden on desktop */
+#drawer-btn{display:none;width:28px;height:28px;border-radius:7px;
+  border:1px solid var(--border);background:var(--bg2);
+  align-items:center;justify-content:center;font-size:15px;
+  flex-shrink:0;}
+#drawer-btn:hover{background:var(--ACCENT);color:#fff;border-color:var(--ACCENT);}
+
+/* ── STEP BAR ── */
+#stepbar{
+  background:var(--card);border-bottom:1px solid var(--border);
+  display:flex;align-items:stretch;padding:0 10px;
+  height:34px;overflow-x:auto;scrollbar-width:none;gap:1px;
+}
+#stepbar::-webkit-scrollbar{display:none;}
+.stp{
+  display:flex;align-items:center;gap:5px;flex-shrink:0;
+  padding:0 8px;cursor:pointer;
+  font-size:clamp(10px,1.1vw,12px);font-weight:600;color:var(--text3);
+  border-bottom:2.5px solid transparent;transition:.15s;white-space:nowrap;
+}
+.stp:hover{color:var(--ACCENT);}
+.stp.active{color:var(--ACCENT);border-bottom-color:var(--ACCENT);}
+.stp.done{color:var(--green2);border-bottom-color:var(--green2);}
+.stp-n{
+  width:17px;height:17px;border-radius:50%;
+  font-size:clamp(9px,1vw,11px);font-weight:700;
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+  background:var(--bg2);color:var(--text3);border:1.5px solid var(--border);
+}
+.stp.active .stp-n{background:var(--ACCENT);color:#fff;border-color:var(--ACCENT);}
+.stp.done .stp-n{background:var(--green2);color:#fff;border-color:var(--green2);}
+
+/* ── INSTRUCTION / NARRATION BAR ── */
+#instrbar{
+  background:linear-gradient(90deg,var(--blue),var(--blue2));
+  display:flex;align-items:center;padding:0 14px;gap:8px;min-height:34px;
+}
+.iico{font-size:clamp(13px,1.5vw,16px);flex-shrink:0;}
+.itxt{font-size:clamp(11px,1.3vw,13px);font-weight:600;
+  color:#fff;flex:1;line-height:1.35;min-width:0;}
+.itxt b{color:#bfdbfe;}
+.iprog{font-size:clamp(9px,1vw,11px);color:rgba(255,255,255,.55);
+  font-family:'Fira Code',monospace;flex-shrink:0;white-space:nowrap;}
+
+/* ── MAIN AREA ── */
+#main{display:flex;min-height:0;overflow:hidden;position:relative;}
+
+/* ── SIDE PANEL ── */
+#side{
+  width:clamp(180px,18vw,230px);flex-shrink:0;
+  background:var(--card);border-right:1px solid var(--border);
+  overflow-y:auto;padding:clamp(8px,1vw,12px);
+  display:flex;flex-direction:column;gap:clamp(6px,.8vw,10px);
+  transition:transform .28s ease,box-shadow .28s ease;
+}
+/* side overlay for drawer mode */
+#side-overlay{display:none;position:absolute;inset:0;z-index:44;
+  background:rgba(0,0,0,.35);}
+#side-overlay.on{display:block;}
+#side.open{transform:translateX(0)!important;box-shadow:var(--sh3);}
+
+.sc{background:var(--bg2);border:1px solid var(--border);
+  border-radius:10px;padding:clamp(7px,.9vw,11px) clamp(8px,1vw,12px);}
+.sh{font-size:clamp(9px,1vw,11px);font-weight:700;text-transform:uppercase;
+  letter-spacing:.09em;color:var(--text3);margin-bottom:6px;}
+
+/* formula box */
+.fbox{background:var(--bg);border:1.5px solid var(--ACCENT);
+  border-radius:8px;padding:clamp(6px,.8vw,9px);
+  text-align:center;margin-bottom:7px;}
+.feq{font-family:'Fira Code',monospace;
+  font-size:clamp(11px,1.2vw,14px);font-weight:600;color:var(--ACCENT);}
+.fsub{font-size:clamp(9px,1vw,11px);color:var(--text3);margin-top:2px;}
+
+/* stat rows */
+.sr{display:flex;justify-content:space-between;align-items:center;
+  padding:clamp(2px,.3vw,4px) 0;border-bottom:1px solid var(--border);}
+.sr:last-child{border:none;}
+.sl{font-size:clamp(10px,1.1vw,12px);color:var(--text2);}
+.sv{font-size:clamp(10px,1.1vw,12px);font-weight:700;
+  font-family:'Fira Code',monospace;color:var(--text);}
+.sv.g{color:var(--green2);}.sv.r{color:var(--red);}
+.sv.b{color:var(--ACCENT);}.sv.a{color:var(--amber);}
+
+/* toggles */
+.tr2{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;}
+.tl2{font-size:clamp(10px,1.1vw,12px);color:var(--text2);}
+.tg{width:28px;height:15px;border-radius:8px;background:var(--border);
+  cursor:pointer;position:relative;transition:.18s;flex-shrink:0;}
+.tg.on{background:var(--ACCENT);}
+.tg::after{content:'';position:absolute;top:2px;left:2px;
+  width:11px;height:11px;border-radius:50%;background:#fff;transition:.18s;}
+.tg.on::after{transform:translateX(13px);}
+
+/* noise slider */
+.rrow{margin-bottom:4px;}
+.rlbl{display:flex;justify-content:space-between;margin-bottom:2px;}
+.rlbl span{font-size:clamp(9px,1vw,11px);color:var(--text2);}
+.rlbl b{font-size:clamp(9px,1vw,11px);color:var(--ACCENT);
+  font-family:'Fira Code',monospace;}
+input[type=range]{width:100%;accent-color:var(--ACCENT);cursor:pointer;}
+
+/* fit quality bar */
+.fqbg{height:9px;background:var(--card);border:1px solid var(--border);
+  border-radius:4px;overflow:hidden;margin-bottom:3px;}
+#fitbar{height:100%;width:0%;border-radius:4px;
+  background:var(--red);transition:.4s;}
+#fitlbl{font-size:clamp(9px,1vw,11px);color:var(--text3);}
+
+/* loss chart */
+#lcw{height:60px;background:var(--bg);border-radius:6px;overflow:hidden;}
+
+/* concept note */
+.note-box{
+  background:var(--bg);border-left:3px solid var(--ACCENT);
+  border-radius:0 7px 7px 0;padding:clamp(6px,.7vw,9px);
+  font-size:clamp(10px,1.1vw,12px);color:var(--text2);line-height:1.6;
+}
+.note-box.green{border-color:var(--green2);color:var(--green2);}
+.note-box.amber{border-color:var(--amber);color:var(--amber);}
+.note-box.red{border-color:var(--red);color:var(--red);}
+
+/* ── CENTRE CANVAS ── */
+#centre{flex:1;min-width:0;min-height:0;position:relative;overflow:hidden;}
+#cwrap{position:absolute;inset:0;}
+#cwrap canvas{position:absolute;top:0;left:0;width:100%;height:100%;}
+
+/* step dots */
+#sdots{position:absolute;top:10px;right:12px;display:flex;gap:5px;z-index:20;}
+.sd{width:8px;height:8px;border-radius:50%;background:var(--border);
+  border:1.5px solid var(--border);cursor:pointer;transition:.25s;}
+.sd.done{background:var(--green2);border-color:var(--green2);}
+.sd.active{background:var(--ACCENT);border-color:var(--ACCENT);
+  transform:scale(1.5);box-shadow:0 0 0 3px var(--glow);}
+.sd.locked{opacity:.3;cursor:default;}
+
+/* toast */
+#toast{position:absolute;top:12px;left:50%;transform:translateX(-50%);
+  background:var(--card);border:1.5px solid var(--ACCENT);
+  color:var(--ACCENT);border-radius:10px;padding:6px 16px;
+  font-size:clamp(11px,1.2vw,13px);font-weight:600;
+  box-shadow:var(--sh2);z-index:60;transition:.3s;
+  white-space:nowrap;max-width:calc(100% - 24px);}
+#toast.hidden{opacity:0;pointer-events:none;
+  transform:translateX(-50%) translateY(-44px);}
+
+/* ── COACH BUBBLE ── */
+#coach{
+  position:absolute;bottom:14px;left:50%;transform:translateX(-50%);
+  background:var(--card);border:2px solid var(--ACCENT);border-radius:14px;
+  padding:clamp(10px,1.2vw,14px);
+  max-width:min(560px,calc(100% - 24px));width:100%;
+  box-shadow:var(--sh3);z-index:40;
+  display:flex;align-items:flex-start;gap:10px;
+  transition:.35s cubic-bezier(.34,1.3,.64,1);
+}
+#coach.hidden{transform:translateX(-50%) translateY(130%);opacity:0;pointer-events:none;}
+.cav{font-size:clamp(20px,2.2vw,26px);flex-shrink:0;line-height:1;}
+.cbody{flex:1;min-width:0;}
+.ctitle{font-size:clamp(9px,1vw,11px);font-weight:700;color:var(--ACCENT);
+  margin-bottom:2px;text-transform:uppercase;letter-spacing:.06em;}
+.cmsg{font-size:clamp(11.5px,1.3vw,13.5px);color:var(--text);line-height:1.5;}
+.cmsg b{color:var(--ACCENT);}
+.cacts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;}
+.ca{height:clamp(28px,3vw,34px);padding:0 clamp(10px,1.2vw,14px);
+  border-radius:8px;border:1.5px solid var(--border);background:var(--bg2);
+  color:var(--text);font-size:clamp(11px,1.2vw,13px);font-weight:600;transition:.15s;}
+.ca:hover{background:var(--ACCENT);color:#fff;border-color:var(--ACCENT);}
+.ca.pri{background:var(--ACCENT);color:#fff;border-color:var(--ACCENT);}
+.ca.grn{background:var(--green3);color:var(--green);border-color:var(--green2);}
+.ca.grn:hover{background:var(--green2);color:#fff;}
+
+/* ── CALLOUTS ── */
+.callout{position:absolute;background:var(--card);border-radius:9px;
+  padding:clamp(5px,.7vw,8px) clamp(8px,1vw,12px);
+  font-size:clamp(10.5px,1.2vw,12.5px);font-weight:600;color:var(--text);
+  max-width:190px;line-height:1.45;pointer-events:none;
+  animation:dBox .25s ease;z-index:30;box-shadow:var(--sh2);}
+.callout.blue{border:2px solid var(--ACCENT);color:var(--ACCENT);}
+.callout.green{border:2px solid var(--green2);color:var(--green2);}
+.callout.red{border:2px solid var(--red);color:var(--red);}
+.callout.amber{border:2px solid var(--amber);color:var(--amber);}
+@keyframes dBox{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+
+/* ── DATASET CARD ── */
+#ds-card{position:absolute;top:12px;left:12px;z-index:25;
+  background:var(--card);border:2px solid var(--green2);
+  border-radius:11px;padding:clamp(7px,.9vw,10px) clamp(9px,1.1vw,13px);
+  max-width:min(210px,46vw);box-shadow:var(--sh2);display:none;}
+#ds-card.show{display:block;animation:dBox .3s ease;}
+.dsc-title{font-size:clamp(9px,1vw,11px);font-weight:800;color:var(--green2);
+  text-transform:uppercase;letter-spacing:.07em;margin-bottom:4px;}
+.dsc-row{display:flex;gap:5px;align-items:flex-start;
+  font-size:clamp(9.5px,1vw,11px);color:var(--text2);
+  margin-bottom:3px;line-height:1.4;}
+.dsc-row:last-child{margin:0;}
+.dsc-dot{width:6px;height:6px;border-radius:50%;background:var(--ACCENT);
+  flex-shrink:0;margin-top:3px;}
+.dsc-dot.g{background:var(--green2);}
+
+/* ── STEP DIALOG ── */
+#step-dialog{position:absolute;inset:0;z-index:75;
+  background:rgba(7,12,26,.55);backdrop-filter:blur(3px);
+  display:none;align-items:center;justify-content:center;padding:16px;}
+#step-dialog.on{display:flex;}
+.sdlg-box{background:var(--card);border-radius:16px;
+  max-width:min(440px,calc(100% - 24px));width:100%;
+  box-shadow:var(--sh3);overflow:hidden;}
+.sdlg-top{padding:clamp(14px,1.8vw,22px) clamp(16px,2vw,24px) clamp(12px,1.5vw,18px);
+  border-bottom:1px solid var(--border);}
+.sdlg-eyebrow{font-size:clamp(9px,1vw,11px);font-weight:700;text-transform:uppercase;
+  letter-spacing:.08em;color:var(--text3);margin-bottom:6px;}
+.sdlg-num{display:inline-flex;align-items:center;justify-content:center;
+  width:32px;height:32px;border-radius:50%;
+  background:linear-gradient(135deg,var(--ACCENT),var(--blue3));
+  color:#fff;font-size:14px;font-weight:800;margin-bottom:8px;}
+.sdlg-title{font-size:clamp(15px,1.8vw,19px);font-weight:800;color:var(--text);
+  letter-spacing:-.02em;margin-bottom:8px;}
+.sdlg-concept{font-size:clamp(12px,1.3vw,14px);color:var(--text2);line-height:1.7;}
+.sdlg-concept b{color:var(--text);font-weight:700;}
+.sdlg-bot{padding:clamp(10px,1.2vw,16px) clamp(14px,1.8vw,22px);
+  display:flex;gap:8px;align-items:center;
+  background:var(--bg2);flex-wrap:wrap;}
+.sdlg-action{font-size:clamp(11px,1.2vw,13px);color:var(--text3);flex:1;min-width:0;}
+.sdlg-action b{color:var(--ACCENT);}
+
+/* ── QUIZ ── */
+#quiz{position:absolute;inset:0;z-index:70;
+  background:rgba(7,12,26,.6);backdrop-filter:blur(3px);
+  display:none;align-items:center;justify-content:center;padding:16px;}
+#quiz.on{display:flex;}
+.qbox{background:var(--card);border-radius:14px;
+  padding:clamp(16px,2vw,24px);max-width:420px;width:100%;
+  border:2px solid var(--ACCENT);box-shadow:var(--sh3);}
+.qt{font-size:clamp(12px,1.4vw,15px);font-weight:800;
+  color:var(--ACCENT);margin-bottom:6px;}
+.qq{font-size:clamp(12px,1.3vw,14px);color:var(--text);
+  margin-bottom:13px;line-height:1.65;}
+.qopts{display:flex;flex-direction:column;gap:6px;}
+.qopt{padding:clamp(8px,1vw,11px) clamp(10px,1.2vw,14px);
+  border-radius:9px;border:1.5px solid var(--border);
+  background:var(--bg2);font-size:clamp(11.5px,1.3vw,13.5px);
+  color:var(--text);transition:.15s;text-align:left;font-weight:500;}
+.qopt:hover{border-color:var(--ACCENT);background:var(--bg);color:var(--ACCENT);}
+.qopt.ok{background:var(--green3);border-color:var(--green2);color:var(--green);}
+.qopt.bad{background:var(--red2);border-color:var(--red);color:var(--red);}
+.qfb{font-size:clamp(11px,1.2vw,13px);border-radius:7px;
+  padding:7px 10px;margin-top:8px;display:none;line-height:1.55;}
+.qfb.on{display:block;}
+
+/* ── SUMMARY ── */
+#summary{position:absolute;inset:0;z-index:65;background:var(--card);
+  display:none;flex-direction:column;align-items:center;
+  padding:clamp(20px,3vw,32px) clamp(14px,2vw,22px);overflow-y:auto;}
+#summary.on{display:flex;}
+.sum-icon{font-size:clamp(36px,5vw,52px);margin-bottom:8px;}
+.sum-h{font-size:clamp(18px,2.5vw,26px);font-weight:800;color:var(--ACCENT);
+  margin-bottom:4px;text-align:center;}
+.sum-sub{font-size:clamp(12px,1.3vw,14px);color:var(--text2);
+  margin-bottom:16px;text-align:center;line-height:1.65;max-width:500px;}
+.sum-grid{display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(clamp(130px,14vw,170px),1fr));
+  gap:clamp(7px,.9vw,10px);width:100%;max-width:760px;margin-bottom:16px;}
+.sum-card{background:var(--bg2);border:1px solid var(--border);
+  border-radius:10px;padding:clamp(9px,1.1vw,13px);}
+.sum-e{font-size:clamp(18px,2.2vw,24px);margin-bottom:4px;}
+.sum-ct{font-size:clamp(11.5px,1.3vw,13.5px);font-weight:700;
+  color:var(--text);margin-bottom:3px;}
+.sum-cd{font-size:clamp(10.5px,1.2vw,12.5px);color:var(--text2);line-height:1.55;}
+
+/* ── INTRO ── */
+#intro{position:absolute;inset:0;z-index:80;overflow-y:auto;background:var(--bg);}
+#intro.off{display:none;}
+#intro-inner{
+  min-height:100%;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;text-align:center;
+  padding:clamp(24px,4vw,52px) clamp(18px,4vw,36px);
+  max-width:560px;margin:0 auto;
+}
+#intro-logo{
+  width:clamp(46px,5.5vw,64px);height:clamp(46px,5.5vw,64px);
+  border-radius:clamp(12px,1.4vw,16px);
+  background:linear-gradient(135deg,var(--blue),var(--blue3));
+  display:flex;align-items:center;justify-content:center;
+  font-size:clamp(22px,2.8vw,32px);margin-bottom:clamp(12px,1.5vw,18px);
+  box-shadow:var(--sh2);
+}
+#intro-label{font-size:clamp(10px,1.1vw,12px);font-weight:700;
+  text-transform:uppercase;letter-spacing:.1em;
+  color:var(--ACCENT);margin-bottom:clamp(8px,1vw,12px);}
+#intro-title{font-size:clamp(26px,4vw,44px);font-weight:800;
+  color:var(--text);letter-spacing:-.03em;line-height:1.08;
+  margin-bottom:clamp(6px,.8vw,10px);}
+#intro-title-sub{color:var(--ACCENT);}
+#intro-desc{font-size:clamp(12.5px,1.4vw,15px);color:var(--text2);
+  line-height:1.75;margin-bottom:clamp(20px,2.5vw,30px);max-width:440px;}
+#intro-steps-label{font-size:clamp(9px,1vw,11px);font-weight:700;
+  text-transform:uppercase;letter-spacing:.09em;color:var(--text3);
+  margin-bottom:clamp(8px,1vw,12px);align-self:flex-start;}
+#intro-pills{display:grid;grid-template-columns:1fr 1fr;
+  gap:clamp(5px,.7vw,8px);width:100%;
+  margin-bottom:clamp(20px,2.5vw,28px);}
+.ipill{display:flex;align-items:center;gap:clamp(6px,.8vw,10px);
+  background:var(--card);border:1px solid var(--border);
+  border-radius:9px;padding:clamp(6px,.8vw,9px) clamp(8px,1vw,12px);
+  text-align:left;}
+.ipill-n{width:clamp(18px,2.2vw,24px);height:clamp(18px,2.2vw,24px);
+  border-radius:50%;flex-shrink:0;
+  background:linear-gradient(135deg,var(--ACCENT),var(--blue3));
+  color:#fff;font-size:clamp(9px,1vw,12px);font-weight:800;
+  display:flex;align-items:center;justify-content:center;}
+.ipill-t{font-size:clamp(10.5px,1.2vw,13px);font-weight:600;color:var(--text2);}
+#btn-start1{width:100%;height:clamp(44px,5vw,54px);
+  border-radius:12px;border:none;
+  background:linear-gradient(135deg,var(--ACCENT),var(--blue));
+  color:#fff;font-size:clamp(13px,1.5vw,16px);font-weight:800;
+  box-shadow:0 4px 18px var(--glow);transition:.2s;margin-bottom:10px;}
+#btn-start1:hover{transform:translateY(-2px);
+  box-shadow:0 6px 24px var(--glow);}
+#intro-hint{font-size:clamp(10.5px,1.1vw,12.5px);color:var(--text3);line-height:1.6;}
+
+/* TOOLTIP */
+#tip{position:fixed;background:var(--card);border:1px solid var(--border);
+  border-radius:8px;padding:6px 10px;
+  font-size:clamp(10.5px,1.1vw,12.5px);color:var(--text);
+  pointer-events:none;z-index:500;max-width:210px;
+  line-height:1.5;display:none;box-shadow:var(--sh2);}
+
+/* ── DESKTOP OVERRIDE (≥1000px) ── */
+@media(min-width:1000px){
+  #hdr{height:52px;padding:0 22px;gap:12px;}
+  .hbadge{width:38px;height:38px;font-size:20px;}
+  .hsub{display:block;}
+  .hb{height:32px;padding:0 14px;}
+  .tb{width:32px;height:32px;font-size:16px;}
+  #stepbar{height:40px;padding:0 18px;gap:4px;}
+  .stp{padding:0 12px;}
+  #instrbar{min-height:40px;padding:0 22px;}
+  #coach{padding:14px 18px;}
+  .sdlg-top{padding:22px 26px 18px;}
+  .sdlg-bot{padding:14px 26px;}
+}
+
+/* ── TABLET (≤999px): drawer mode ── */
+@media(max-width:999px){
+  #drawer-btn{display:flex;}
+  #side{
+    position:absolute;left:0;top:0;bottom:0;z-index:45;
+    transform:translateX(-100%);box-shadow:none;
+    width:clamp(200px,55vw,280px);
+  }
+  #side.open{transform:translateX(0);box-shadow:var(--sh3);}
+}
+
+/* ── SMALL TABLET / LARGE PHONE (≤720px) ── */
+@media(max-width:720px){
+  #instrbar{padding:0 10px;}
+  .itxt{font-size:clamp(10.5px,2.8vw,12.5px);}
+  .iprog{display:none;}
+  .stp span{font-size:clamp(9.5px,2.5vw,11px);}
+  #coach{padding:10px 12px;gap:8px;}
+  .cmsg{font-size:clamp(11px,2.8vw,13px);}
+  .ca{height:30px;padding:0 10px;}
+  .sdlg-title{font-size:clamp(14px,3.5vw,17px);}
+  .sdlg-concept{font-size:clamp(11.5px,2.8vw,13.5px);}
+}
+
+/* ── PHONE (≤480px) ── */
+@media(max-width:480px){
+  html,body{overflow:auto;}
+  #app{height:auto;min-height:100dvh;
+    grid-template-rows:auto auto auto 1fr;}
+  #main{height:auto;min-height:0;flex-direction:column;}
+  #centre{flex:1;min-height:55vw;}
+  #hdr{height:42px;padding:0 10px;gap:6px;}
+  #stepbar{height:30px;padding:0 6px;}
+  .stp span{display:none;}
+  #instrbar{min-height:30px;padding:0 10px;}
+  #coach{position:relative;bottom:auto;left:auto;transform:none;
+    max-width:100%;width:100%;border-radius:0;
+    border-left:none;border-right:none;border-bottom:none;}
+  #coach.hidden{height:0;padding:0;overflow:hidden;opacity:0;border:none;}
+  #intro-pills{grid-template-columns:1fr;}
+  .sum-grid{grid-template-columns:1fr 1fr;}
+}
+
+/* ── VERY SMALL (≤360px) ── */
+@media(max-width:360px){
+  #intro-title{font-size:22px;}
+  .stp-n{display:none;}
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- HEADER -->
+<div id="hdr">
+  <div class="hbadge">📐</div>
+  <button id="drawer-btn">☰</button>
+  <div>
+    <div class="htit">Linear Regression</div>
+    <div class="hsub">Interact to discover each concept</div>
+  </div>
+  <div class="hright">
+    <button class="hb" id="btn-quiz">📝 Quiz</button>
+    <button class="tb" id="thmbtn">🌙</button>
+    <button class="hb" id="hbtn-reset" style="display:none">↺ Restart</button>
+  </div>
+</div>
+
+<!-- STEP TAB BAR -->
+<div id="stepbar"></div>
+
+<!-- INSTRUCTION BAR -->
+<div id="instrbar">
+  <div class="iico" id="iico">📍</div>
+  <div class="itxt" id="itxt">Loading…</div>
+  <div class="iprog" id="iprog">Step 1 / 8</div>
+</div>
+
+<!-- MAIN -->
+<div id="main">
+
+  <!-- side overlay -->
+  <div id="side-overlay"></div>
+
+  <!-- SIDE PANEL -->
+  <div id="side">
+    <div class="sc">
+      <div class="sh">Model Equation</div>
+      <div class="fbox">
+        <div class="feq" id="feq">y = mx + b</div>
+        <div class="fsub" id="fsub">waiting for data</div>
+      </div>
+      <div class="sr"><span class="sl">Slope (m)</span><span class="sv b" id="vm">—</span></div>
+      <div class="sr"><span class="sl">Intercept (b)</span><span class="sv b" id="vb2">—</span></div>
+      <div class="sr"><span class="sl">R² Score</span><span class="sv" id="vr2">—</span></div>
+      <div class="sr"><span class="sl">Avg. Error</span><span class="sv" id="verr">—</span></div>
+      <div class="sr"><span class="sl">Points</span><span class="sv b" id="vpts">0</span></div>
+    </div>
+    <div class="sc">
+      <div class="sh">Fit Quality</div>
+      <div class="fqbg"><div id="fitbar"></div></div>
+      <div id="fitlbl">Add data points first</div>
+    </div>
+    <div class="sc">
+      <div class="sh">Show / Hide</div>
+      <div class="tr2"><span class="tl2">Regression line</span><div class="tg on" id="tg-line"></div></div>
+      <div class="tr2"><span class="tl2">Error bars</span><div class="tg on" id="tg-err"></div></div>
+      <div class="tr2"><span class="tl2">Confidence band</span><div class="tg" id="tg-conf"></div></div>
+      <div class="tr2"><span class="tl2">Mean line (ȳ)</span><div class="tg" id="tg-mean"></div></div>
+    </div>
+    <div class="sc">
+      <div class="sh">Data Scatter</div>
+      <div class="rrow">
+        <div class="rlbl"><span>Low ← → High</span><b id="vnoise">30</b></div>
+        <input type="range" id="noise-range" min="0" max="100" value="30"/>
+      </div>
+    </div>
+    <div class="sc">
+      <div class="sh">Error History</div>
+      <div id="lcw"><canvas id="lcc"></canvas></div>
+    </div>
+    <div class="sc">
+      <div class="sh">Concept Note</div>
+      <div class="note-box" id="cnote">Select a step to see the explanation.</div>
+    </div>
+  </div>
+
+  <!-- CENTRE CANVAS -->
+  <div id="centre">
+    <div id="cwrap">
+      <canvas id="cbg"></canvas>
+      <canvas id="cix"></canvas>
+      <div id="sdots"></div>
+
+      <div id="ds-card">
+        <div class="dsc-title" id="dsc-title"></div>
+        <div id="dsc-body"></div>
+      </div>
+
+      <div id="toast" class="hidden"></div>
+
+      <!-- COACH -->
+      <div id="coach" class="hidden">
+        <div class="cav" id="cav">📖</div>
+        <div class="cbody">
+          <div class="ctitle" id="ctitle">Explanation</div>
+          <div class="cmsg" id="cmsg">…</div>
+          <div class="cacts" id="cacts"></div>
+        </div>
+      </div>
+
+      <!-- STEP DIALOG -->
+      <div id="step-dialog">
+        <div class="sdlg-box">
+          <div class="sdlg-top">
+            <div class="sdlg-eyebrow" id="dlg-eyebrow">Step 1 of 8</div>
+            <div class="sdlg-num" id="dlg-num">1</div>
+            <div class="sdlg-title" id="dlg-title">—</div>
+            <div class="sdlg-concept" id="dlg-concept">—</div>
+          </div>
+          <div class="sdlg-bot">
+            <div class="sdlg-action" id="dlg-action">—</div>
+            <button class="ca pri" id="dlg-ok">OK, let's go →</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- QUIZ -->
+      <div id="quiz">
+        <div class="qbox">
+          <div class="qt">📝 Check Your Understanding</div>
+          <div class="qq" id="qq"></div>
+          <div class="qopts" id="qopts"></div>
+          <div class="qfb" id="qfb"></div>
+          <button class="ca" id="btn-quiz-close"
+            style="width:100%;margin-top:10px;height:34px;">Continue →</button>
+        </div>
+      </div>
+
+      <!-- SUMMARY -->
+      <div id="summary">
+        <div class="sum-icon">✅</div>
+        <div class="sum-h">All 8 Concepts Covered</div>
+        <div class="sum-sub">Review each concept below. Restart to try a different dataset or noise level.</div>
+        <div class="sum-grid" id="sumgrid"></div>
+        <button class="ca pri" id="btn-summary-reset"
+          style="height:40px;width:100%;max-width:380px;font-size:clamp(12px,1.4vw,14px);">
+          ↺ Restar </button>
+      </div>
+
+      <!-- INTRO -->
+      <div id="intro">
+        <div id="intro-inner">
+          <div id="intro-logo">📐</div>
+          <div id="intro-label">Machine Learning</div>
+          <h1 id="intro-title">Linear Regression<br></h1>
+          <p id="intro-desc">A hands-on simulation: Build a dataset, fit a regression line, make predictions, and test the model — one step at a time.</p>
+          <div id="intro-steps-label">What happens in this lab</div>
+          <div id="intro-pills">
+            <div class="ipill"><span class="ipill-n">1</span><span class="ipill-t">Add data points</span></div>
+            <div class="ipill"><span class="ipill-n">2</span><span class="ipill-t">Fit the regression line</span></div>
+            <div class="ipill"><span class="ipill-n">3</span><span class="ipill-t">Inspect prediction errors</span></div>
+            <div class="ipill"><span class="ipill-n">4</span><span class="ipill-t">Make live predictions</span></div>
+            <div class="ipill"><span class="ipill-n">5</span><span class="ipill-t">Add an outlier</span></div>
+            <div class="ipill"><span class="ipill-n">6</span><span class="ipill-t">Load real-world data</span></div>
+            <div class="ipill"><span class="ipill-n">7</span><span class="ipill-t">Read the R² score</span></div>
+            <div class="ipill"><span class="ipill-n">8</span><span class="ipill-t">Review summary</span></div>
+          </div>
+          <button id="btn-start1">▶ Start</button>
+          <p id="intro-hint">A short explanation appears at each step before you interact.</p>
+        </div>
+      </div>
+
+    </div><!-- #cwrap -->
+  </div><!-- #centre -->
+</div><!-- #main -->
+</div><!-- #app -->
+<div id="tip"></div>
+
+<script>
+
+/* ------------------------------------
+   STATE
+------------------------------------ */
+const G={
+  step:0,nS:8,
+  pts:[],slope:0,inter:0,r2:0,mae:0,
+  dark:false,noise:30,
+  vLine:true,vErr:true,vConf:false,vMean:false,
+  W:600,H:400,animT:0,sparks:[],
+  predX:null,predMode:false,errHist:[],
+  stepDone:Array(8).fill(false),
+  callouts:[],hiIdx:-1,fitted:false,
+  dsActive:null,dsLabels:null,toastTmr:null,
+};
+
+/* ------------------------------------
+   STEP DEFINITIONS
+------------------------------------ */
+const STEPS=[
+  {lbl:'Add Data',     ico:'📍',
+   instr:'<b>Click on the canvas</b> to place data points. Aim for a diagonal pattern.',
+   note:'A scatter plot is the starting point of regression. Each dot = one (x, y) observation.',
+   noteType:'',
+   dlgTitle:'Step 1 — Add Data Points',
+   dlgConcept:"A <b>scatter plot</b> visualises the relationship between two variables. Each point represents one real-world observation — for example, one student's study hours and exam score.",
+   dlgAction:'<b>Click on the canvas</b> to drop at least 5 points. Try a diagonal pattern — larger x with larger y — to create a positive linear relationship.',
+  },
+  {lbl:'Fit Line',     ico:'📐',
+   instr:'Click <b>Fit the Line</b> to run the algorithm.',
+   note:'OLS (Ordinary Least Squares) finds the line minimising the sum of squared errors.',
+   noteType:'',
+   dlgTitle:'Step 2 — Fit the Regression Line',
+   dlgConcept:'The <b>Ordinary Least Squares (OLS)</b> algorithm finds the single line that minimises the sum of all squared vertical distances from the data points to the line. This is the "best fit."',
+   dlgAction:'Click <b>Fit the Line</b> in the panel below. Watch callouts appear showing the slope and y-intercept.',
+  },
+  {lbl:'Errors',       ico:'🎯',
+   instr:'<b>Tap any data point</b> to inspect its prediction error.',
+   note:'Prediction error = actual y − predicted ŷ. Squaring the errors penalises large gaps more.',
+   noteType:'red',
+   dlgTitle:'Step 3 — Inspect Prediction Errors',
+   dlgConcept:'For each data point, the model makes a prediction ŷ = mx + b. The <b>prediction error</b> is the vertical gap between the actual y and ŷ. OLS minimises the total of these <i>squared</i> errors.',
+   dlgAction:'<b>Click any blue dot</b> on the canvas. A callout will show its actual value, predicted value, and the error.',
+  },
+  {lbl:'Predict',      ico:'🔭',
+   instr:'<b>Move your mouse</b> across the canvas to see live predictions.',
+   note:'A trained model predicts y for any new x value — even one it was never trained on.',
+   noteType:'green',
+   dlgTitle:'Step 4 — Making Predictions',
+   dlgConcept:'Once the line is fitted, the equation y = mx + b can predict an output for <b>any input x</b> — including values the model was never trained on. This is the primary purpose of regression.',
+   dlgAction:'<b>Move your mouse</b> across the canvas. The model will display a predicted ŷ for every x position in real time.',
+  },
+  {lbl:'Outliers',     ico:'⚠️',
+   instr:'<b>Click far outside</b> your data cluster to add an outlier.',
+   note:'Outliers create large squared errors that pull the regression line toward them.',
+   noteType:'amber',
+   dlgTitle:'Step 5 — Effect of Outliers',
+   dlgConcept:'An <b>outlier</b> is a data point far from the general trend. Because OLS squares the errors, outliers have a disproportionately large effect — they pull the line toward them and reduce R².',
+   dlgAction:'<b>Click well above or below</b> your data cluster. Observe how the regression line shifts and R² changes.',
+  },
+  {lbl:'Real Data',    ico:'🌍',
+   instr:'<b>Choose a real dataset</b> from the panel below.',
+   note:'Real data contains noise. Regression finds the linear trend within that noise.',
+   noteType:'green',
+   dlgTitle:'Step 6 — Real-World Data',
+   dlgConcept:'Real datasets contain measurement noise and variability. Regression identifies the <b>underlying linear trend</b> despite that noise. Each dot here is labelled with its actual real-world values.',
+   dlgAction:'Select a dataset — <b>Study Hours</b>, <b>House Prices</b>, or <b>Ad Spend</b>. Each dot will show its label. The axes update to show what x and y actually represent.',
+  },
+  {lbl:'R² Score',     ico:'📈',
+   instr:'<b>Read the R² score</b> in the left panel and interpret it.',
+   note:'R² = 1 − (residual variance / total variance). R² = 0.9 means 90% of variance in y is explained by x.',
+   noteType:'',
+   dlgTitle:'Step 7 — Interpreting R²',
+   dlgConcept:'The <b>R² (coefficient of determination)</b> measures how well the line fits the data. R² = 1.0 is a perfect fit. R² = 0 means the line explains none of the variation. Values above 0.85 are generally considered a strong fit.',
+   dlgAction:'Look at the <b>R² score</b> in the left panel. Try different datasets or adding an outlier to see how it changes.',
+  },
+  {lbl:'Summary',      ico:'✅',
+   instr:'All concepts covered. <b>Click Finish</b> to review the summary.',
+   note:'Linear regression is most effective when the true relationship between x and y is approximately linear.',
+   noteType:'green',
+   dlgTitle:'Step 8 — Summary',
+   dlgConcept:'You have worked through all 8 core concepts of linear regression: scatter plots, OLS fitting, slope and intercept, prediction errors, live predictions, outlier effects, real data, and R².',
+   dlgAction:'Click <b>View Summary</b> to see a recap of all concepts, or restart to explore a different dataset.',
+  },
+];
+
+/* ------------------------------------
+   REAL DATASETS
+------------------------------------ */
+const DS={
+  study:{
+    title:'Study Hours vs Exam Score',
+    xLabel:'Hours Studied',yLabel:'Exam Score (%)',xUnit:'hrs',yUnit:'%',
+    story:"8 students. Each dot = one student's hours studied and exam result.",
+    insight:'Each extra hour studied ≈ +7 marks. Slope = improvement rate per hour.',
+    points:[
+      {x:1,y:42,label:'1 hr → 42%'},{x:2,y:55,label:'2 hrs → 55%'},
+      {x:3,y:61,label:'3 hrs → 61%'},{x:4,y:74,label:'4 hrs → 74%'},
+      {x:5,y:82,label:'5 hrs → 82%'},{x:6,y:88,label:'6 hrs → 88%'},
+      {x:7,y:93,label:'7 hrs → 93%'},{x:8,y:97,label:'8 hrs → 97%'},
+    ],
+  },
+  house:{
+    title:'House Size vs Sale Price',
+    xLabel:'Floor Area (m²)',yLabel:'Sale Price ($k)',xUnit:'m²',yUnit:'$k',
+    story:'8 houses sold in the same neighbourhood. Each dot = one sale.',
+    insight:'Each extra m² of floor area ≈ $3k in sale price. Slope = price per m².',
+    points:[
+      {x:45,y:185,label:'45m²→$185k'},{x:60,y:228,label:'60m²→$228k'},
+      {x:75,y:262,label:'75m²→$262k'},{x:90,y:305,label:'90m²→$305k'},
+      {x:105,y:352,label:'105m²→$352k'},{x:120,y:388,label:'120m²→$388k'},
+      {x:135,y:430,label:'135m²→$430k'},{x:150,y:472,label:'150m²→$472k'},
+    ],
+  },
+  ads:{
+    title:'Ad Budget vs Revenue',
+    xLabel:'Ad Budget ($k)',yLabel:'Revenue ($k)',xUnit:'$k',yUnit:'$k',
+    story:'8 campaigns with varying budgets. Each dot = one campaign month.',
+    insight:'Every $1k of ad spend generates ≈ $1.2k revenue. Slope = return on ad spend.',
+    points:[
+      {x:5,y:12,label:'$5k→$12k'},{x:10,y:18,label:'$10k→$18k'},
+      {x:15,y:25,label:'$15k→$25k'},{x:20,y:30,label:'$20k→$30k'},
+      {x:30,y:42,label:'$30k→$42k'},{x:40,y:55,label:'$40k→$55k'},
+      {x:55,y:71,label:'$55k→$71k'},{x:70,y:89,label:'$70k→$89k'},
+    ],
+  },
+};
+
+/* ------------------------------------
+   STEP DIALOG
+------------------------------------ */
+function showStepDialog(n, onClose){
+  const s=STEPS[n];
+  document.getElementById('dlg-eyebrow').textContent='Step '+(n+1)+' of 8  ·  '+s.lbl;
+  document.getElementById('dlg-num').textContent=n+1;
+  document.getElementById('dlg-title').textContent=s.dlgTitle;
+  document.getElementById('dlg-concept').innerHTML=s.dlgConcept;
+  document.getElementById('dlg-action').innerHTML=s.dlgAction;
+  document.getElementById('dlg-ok').textContent=n===G.nS-1?'View Summary →':"OK, let's go →";
+  G._dlgOnClose=onClose||null;
+  document.getElementById('step-dialog').classList.add('on');
+}
+function closeStepDialog(){
+  document.getElementById('step-dialog').classList.remove('on');
+  if(G._dlgOnClose){G._dlgOnClose();G._dlgOnClose=null;}
+  // If this was the final step dialog, show summary
+  if(G.step===G.nS-1){showSummary();}
+}
+
+/* ------------------------------------
+   INSTRUCTION BAR + CONCEPT NOTE
+------------------------------------ */
+function setInstr(n){
+  const s=STEPS[n];
+  document.getElementById('iico').textContent=s.ico;
+  document.getElementById('itxt').innerHTML=s.instr;
+  document.getElementById('iprog').textContent='Step '+(n+1)+' / 8';
+  const nb=document.getElementById('cnote');
+  if(nb){nb.textContent=s.note;nb.className='note-box'+(s.noteType?' '+s.noteType:'');}
+}
+
+/* ------------------------------------
+   COACH
+------------------------------------ */
+function showCoach(av,title,msg,acts=[]){
+  document.getElementById('cav').textContent=av;
+  document.getElementById('ctitle').textContent=title;
+  document.getElementById('cmsg').innerHTML=msg;
+  const el=document.getElementById('cacts');el.innerHTML='';
+  acts.forEach(a=>{
+    const b=document.createElement('button');
+    b.className='ca '+(a.cls||'');b.textContent=a.label;b.onclick=a.fn;el.appendChild(b);
+  });
+  document.getElementById('coach').classList.remove('hidden');
+}
+function hideCoach(){document.getElementById('coach').classList.add('hidden');}
+
+function toast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.remove('hidden');
+  if(G.toastTmr)clearTimeout(G.toastTmr);
+  G.toastTmr=setTimeout(()=>t.classList.add('hidden'),2800);
+}
+
+/* ------------------------------------
+   CALLOUTS
+------------------------------------ */
+function addCallout(x,y,html,cls,dur=4200){
+  const id='c'+Date.now()+Math.random();
+  G.callouts.push({id,x,y,html,cls});
+  renderCallouts();
+  setTimeout(()=>{G.callouts=G.callouts.filter(c=>c.id!==id);renderCallouts();},dur);
+}
+function renderCallouts(){
+  document.querySelectorAll('.callout').forEach(e=>e.remove());
+  G.callouts.forEach(co=>{
+    const e=document.createElement('div');
+    e.className='callout '+(co.cls||'blue');e.innerHTML=co.html;
+    e.style.left=Math.max(4,Math.min(G.W-190,co.x))+'px';
+    e.style.top=Math.max(4,Math.min(G.H-70,co.y))+'px';
+    document.getElementById('cwrap').appendChild(e);
+  });
+}
+function clearCallouts(){G.callouts=[];renderCallouts();}
+
+/* ------------------------------------
+   REGRESSION
+------------------------------------ */
+function calcReg(){
+  const n=G.pts.length;if(n<2){G.slope=0;G.inter=0;G.r2=0;G.mae=0;return;}
+  const xs=G.pts.map(p=>p.x),ys=G.pts.map(p=>p.y);
+  const mx=xs.reduce((a,b)=>a+b)/n,my=ys.reduce((a,b)=>a+b)/n;
+  let num=0,den=0;
+  for(let i=0;i<n;i++){num+=(xs[i]-mx)*(ys[i]-my);den+=(xs[i]-mx)**2;}
+  G.slope=den?num/den:0;G.inter=my-G.slope*mx;
+  const ssTot=ys.reduce((a,y)=>a+(y-my)**2,0);
+  const ssRes=ys.reduce((a,y,i)=>a+(y-(G.slope*xs[i]+G.inter))**2,0);
+  G.r2=ssTot?Math.max(0,1-ssRes/ssTot):1;
+  G.mae=ys.reduce((a,y,i)=>a+Math.abs(y-(G.slope*xs[i]+G.inter)),0)/n;
+  G.errHist.push(G.mae);if(G.errHist.length>80)G.errHist.shift();
+}
+
+/* ------------------------------------
+   CANVAS
+------------------------------------ */
+let cBg,cIx,xBg,xIx,cLc,xLc;
+const PAD={l:52,r:20,t:24,b:42};
+
+function resize(){
+  const el=document.getElementById('cwrap');if(!el)return;
+  G.W=el.clientWidth||300;G.H=el.clientHeight||300;
+  if(G.W<10||G.H<10)return;
+  const setC=id=>{const c=document.getElementById(id);
+    if(c){c.width=G.W;c.height=G.H;}};
+  setC('cbg');setC('cix');
+  cBg=document.getElementById('cbg');cIx=document.getElementById('cix');
+  if(cBg)xBg=cBg.getContext('2d');
+  if(cIx)xIx=cIx.getContext('2d');
+  const lw=document.getElementById('lcw');cLc=document.getElementById('lcc');
+  if(cLc&&lw&&lw.clientWidth>4){
+    cLc.width=lw.clientWidth-4;cLc.height=58;xLc=cLc.getContext('2d');}
+  drawBG();
+}
+
+function getR(){
+  if(G.pts.length<2)return{x0:0,x1:100,y0:0,y1:100};
+  const xs=G.pts.map(p=>p.x),ys=G.pts.map(p=>p.y);
+  const px=(Math.max(...xs)-Math.min(...xs))*.18||12;
+  const py=(Math.max(...ys)-Math.min(...ys))*.18||12;
+  return{x0:Math.min(...xs)-px,x1:Math.max(...xs)+px,
+         y0:Math.min(...ys)-py,y1:Math.max(...ys)+py};
+}
+const cxf=x=>{const r=getR();return PAD.l+(x-r.x0)/(r.x1-r.x0)*(G.W-PAD.l-PAD.r);};
+const cyf=y=>{const r=getR();return G.H-PAD.b-(y-r.y0)/(r.y1-r.y0)*(G.H-PAD.t-PAD.b);};
+const dxf=p=>{const r=getR();return r.x0+(p-PAD.l)/(G.W-PAD.l-PAD.r)*(r.x1-r.x0);};
+const dyf=p=>{const r=getR();return r.y0+(G.H-PAD.b-p)/(G.H-PAD.t-PAD.b)*(r.y1-r.y0);};
+
+function drawBG(){
+  if(!xBg||G.W<10||G.H<10)return;
+  const c=xBg,W=G.W,H=G.H,dk=G.dark;
+  c.clearRect(0,0,W,H);
+  c.fillStyle=dk?'#070c1a':'#eef2fb';c.fillRect(0,0,W,H);
+  const r=getR();
+  const xst=niceStep((r.x1-r.x0)/6),yst=niceStep((r.y1-r.y0)/5);
+  // grid
+  c.strokeStyle=dk?'rgba(255,255,255,.03)':'rgba(26,79,214,.05)';c.lineWidth=1;
+  for(let x=Math.ceil(r.x0/xst)*xst;x<=r.x1;x+=xst)ln(c,cxf(x),PAD.t,cxf(x),H-PAD.b);
+  for(let y=Math.ceil(r.y0/yst)*yst;y<=r.y1;y+=yst)ln(c,PAD.l,cyf(y),W-PAD.r,cyf(y));
+  // axes
+  c.strokeStyle=dk?'rgba(77,139,255,.22)':'rgba(26,79,214,.16)';c.lineWidth=1.5;
+  ln(c,PAD.l,PAD.t,PAD.l,H-PAD.b);ln(c,PAD.l,H-PAD.b,W-PAD.r,H-PAD.b);
+  // tick labels
+  const ds=G.dsActive?DS[G.dsActive]:null;
+  c.fillStyle=dk?'rgba(96,112,168,.65)':'rgba(61,79,122,.55)';
+  c.font="10px 'JetBrains Mono',monospace";c.textAlign='center';
+  for(let x=Math.ceil(r.x0/xst)*xst;x<=r.x1;x+=xst)c.fillText(fmt(x),cxf(x),H-PAD.b+13);
+  c.textAlign='right';
+  for(let y=Math.ceil(r.y0/yst)*yst;y<=r.y1;y+=yst)c.fillText(fmt(y),PAD.l-4,cyf(y)+4);
+  c.textAlign='center';c.fillStyle=dk?'rgba(96,112,168,.38)':'rgba(61,79,122,.35)';
+  c.font="10px 'Inter',sans-serif";
+  c.fillText(ds?ds.xLabel:'x',W/2,H-PAD.b+26);
+  c.save();c.translate(11,H/2);c.rotate(-Math.PI/2);c.fillText(ds?ds.yLabel:'y',0,0);c.restore();
+  // mean line
+  if(G.vMean&&G.pts.length>=2){
+    const my2=G.pts.reduce((a,p)=>a+p.y,0)/G.pts.length;
+    c.strokeStyle=dk?'rgba(167,139,250,.5)':'rgba(109,40,217,.4)';
+    c.lineWidth=1.5;c.setLineDash([5,4]);
+    ln(c,PAD.l,cyf(my2),W-PAD.r,cyf(my2));c.setLineDash([]);
+    c.fillStyle=dk?'rgba(167,139,250,.7)':'rgba(109,40,217,.65)';
+    c.font="bold 10px 'Inter',sans-serif";c.textAlign='left';
+    c.fillText('ȳ='+fmt(my2),PAD.l+4,cyf(my2)-4);
+  }
+  // confidence band
+  if(G.vConf&&G.pts.length>=3){
+    const n=G.pts.length,xs2=G.pts.map(p=>p.x);
+    const mx2=xs2.reduce((a,b)=>a+b)/n;
+    const sxx=xs2.reduce((a,x)=>a+(x-mx2)**2,0);
+    const se=G.mae*(1+1/n);
+    c.beginPath();
+    for(let p=PAD.l;p<=W-PAD.r;p++){
+      const xv=dxf(p),h=se*Math.sqrt(1/n+(xv-mx2)**2/Math.max(sxx,.001));
+      p===PAD.l?c.moveTo(p,cyf(G.slope*xv+G.inter+h)):c.lineTo(p,cyf(G.slope*xv+G.inter+h));
+    }
+    for(let p=W-PAD.r;p>=PAD.l;p--){
+      const xv=dxf(p),h=se*Math.sqrt(1/n+(xv-mx2)**2/Math.max(sxx,.001));
+      c.lineTo(p,cyf(G.slope*xv+G.inter-h));
+    }
+    c.closePath();c.fillStyle=dk?'rgba(16,185,129,.1)':'rgba(5,150,105,.08)';c.fill();
+  }
+  // regression line
+  if(G.vLine&&G.fitted&&G.pts.length>=2){
+    const rng=getR();
+    c.beginPath();c.moveTo(cxf(rng.x0),cyf(G.slope*rng.x0+G.inter));
+    c.lineTo(cxf(rng.x1),cyf(G.slope*rng.x1+G.inter));
+    c.strokeStyle=dk?'#34d399':'#047857';c.lineWidth=2.5;c.lineCap='round';c.stroke();
+    if(G.step>=2){
+      const mx3=(rng.x0+rng.x1)/2,lbl='m = '+G.slope.toFixed(2);
+      c.font="bold 10px 'JetBrains Mono',monospace";
+      const tw=c.measureText(lbl).width+10;
+      rr(c,cxf(mx3)-tw/2,cyf(G.slope*mx3+G.inter)-21,tw,15,4);
+      c.fillStyle=dk?'rgba(7,12,26,.9)':'rgba(238,242,251,.92)';c.fill();
+      c.strokeStyle=dk?'#34d399':'#047857';c.lineWidth=1;c.stroke();
+      c.fillStyle=dk?'#34d399':'#047857';c.textAlign='center';
+      c.fillText(lbl,cxf(mx3),cyf(G.slope*mx3+G.inter)-11);
+    }
+  }
+  // error bars
+  if(G.vErr&&G.fitted&&G.pts.length>=2){
+    G.pts.forEach((p,i)=>{
+      const pred=G.slope*p.x+G.inter;
+      const px2=cxf(p.x),py1=cyf(p.y),py2=cyf(pred),hi=G.hiIdx===i;
+      c.strokeStyle=hi?(dk?'#f87171':'#dc2626'):(dk?'rgba(248,113,113,.35)':'rgba(220,38,38,.25)');
+      c.lineWidth=hi?2:1;c.setLineDash([3,3]);
+      c.beginPath();c.moveTo(px2,py1);c.lineTo(px2,py2);c.stroke();c.setLineDash([]);
+      if(hi){
+        c.fillStyle=dk?'#f87171':'#dc2626';
+        c.font="bold 10px 'JetBrains Mono',monospace";c.textAlign='center';
+        c.fillText('error = '+fmt(Math.abs(p.y-pred)),px2,Math.min(py1,py2)-5);
+      }
+    });
+  }
+  // data points
+  G.pts.forEach((p,i)=>{
+    const px2=cxf(p.x),py2=cyf(p.y),hi=G.hiIdx===i,pr=hi?10:7;
+    if(hi){c.beginPath();c.arc(px2,py2,pr+7,0,Math.PI*2);
+      c.fillStyle=dk?'rgba(26,79,214,.18)':'rgba(37,99,235,.12)';c.fill();}
+    c.beginPath();c.arc(px2,py2,pr,0,Math.PI*2);
+    c.fillStyle=hi?(dk?'#93bbff':'#1a4fd6'):(dk?'#4d8bff':'#2563eb');
+    c.fill();c.strokeStyle=dk?'rgba(255,255,255,.2)':'rgba(255,255,255,.85)';
+    c.lineWidth=1.6;c.stroke();
+    // real data label next to dot
+    if(G.dsActive&&G.dsLabels&&G.dsLabels[i]){
+      const lbl=G.dsLabels[i];
+      c.font="500 9.5px 'Inter',sans-serif";
+      const tw=c.measureText(lbl).width;
+      c.fillStyle=dk?'rgba(147,187,255,.78)':'rgba(26,79,214,.7)';
+      c.textAlign='left';
+      const lx=px2+pr+4+tw>G.W-PAD.r?px2-pr-5-tw:px2+pr+4;
+      c.fillText(lbl,lx,py2+4);
+    }
+  });
+  // sparks
+  G.sparks=G.sparks.filter(s=>s.age<1);
+  G.sparks.forEach(s=>{
+    c.beginPath();c.arc(s.x,s.y,5+18*s.age,0,Math.PI*2);
+    c.strokeStyle=`rgba(37,99,235,${(1-s.age)*.5})`;c.lineWidth=1.8;c.stroke();
+  });
+}
+
+function drawIx(){
+  if(!xIx||G.W<10||G.H<10)return;
+  const c=xIx,W=G.W,H=G.H,dk=G.dark;
+  c.clearRect(0,0,W,H);
+  // prediction crosshair
+  if(G.predMode&&G.predX!==null&&G.pts.length>=2){
+    const px2=cxf(G.predX),predY=G.slope*G.predX+G.inter,py2=cyf(predY);
+    c.strokeStyle=dk?'rgba(52,211,153,.55)':'rgba(4,120,87,.44)';
+    c.lineWidth=1.3;c.setLineDash([4,4]);
+    ln(c,px2,PAD.t,px2,H-PAD.b);ln(c,PAD.l,py2,px2,py2);c.setLineDash([]);
+    c.beginPath();c.arc(px2,py2,8,0,Math.PI*2);
+    c.fillStyle=dk?'#34d399':'#059669';c.fill();
+    c.strokeStyle='#fff';c.lineWidth=1.8;c.stroke();
+    const lbl='ŷ = '+fmt(predY);
+    c.font="bold 11px 'JetBrains Mono',monospace";
+    const tw=c.measureText(lbl).width+12;
+    rr(c,px2-tw/2,Math.max(PAD.t+2,py2-34),tw,18,5);
+    c.fillStyle=dk?'rgba(4,120,87,.9)':'rgba(4,120,87,.88)';c.fill();
+    c.fillStyle='#fff';c.textAlign='center';
+    c.fillText(lbl,px2,Math.max(PAD.t+14,py2-21));
+    const ds=G.dsActive?DS[G.dsActive]:null;
+    c.fillStyle=dk?'rgba(52,211,153,.6)':'rgba(4,120,87,.55)';
+    c.font="9.5px 'JetBrains Mono',monospace";c.textAlign='center';
+    c.fillText('x = '+fmt(G.predX)+(ds?' '+ds.xUnit:''),px2,H-PAD.b+12);
+  }
+  // step-0 hint
+  if(G.step===0&&G.pts.length<5){
+    const ao=.35+.65*Math.abs(Math.sin(G.animT*1.2));
+    const rem=5-G.pts.length;
+    c.fillStyle=dk?`rgba(77,139,255,${ao})`:`rgba(26,79,214,${ao})`;
+    c.font="bold 13px 'Inter',sans-serif";c.textAlign='center';
+    c.fillText('Click to place '+(rem>0?rem+' more point'+(rem>1?'s':''):'your data'),W/2,H/2);
+    c.font="11px 'Inter',sans-serif";
+    c.fillStyle=dk?`rgba(96,112,168,${ao*.8})`:`rgba(61,79,122,${ao*.8})`;
+    c.fillText('Diagonal pattern recommended',W/2,H/2+18);
+  }
+}
+
+/* ------------------------------------
+   LOOP
+------------------------------------ */
+let lastT=0;
+function loop(t){
+  requestAnimationFrame(loop);
+  const dt=Math.min((t-lastT)/1000,.05);lastT=t;
+  G.animT+=dt*2.5;G.sparks.forEach(s=>s.age+=dt*2.2);
+  drawBG();drawIx();drawLC();updateSide();
+}
+
+function updateSide(){
+  const sv=(id,v,cls='')=>{const e=document.getElementById(id);if(!e)return;
+    e.textContent=v;e.className='sv'+(cls?' '+cls:'');};
+  if(G.pts.length>=2&&G.fitted){
+    sv('vm',G.slope.toFixed(3),'b');sv('vb2',G.inter.toFixed(3),'b');
+    sv('vr2',G.r2.toFixed(3),G.r2>=.85?'g':G.r2>=.5?'a':'r');
+    sv('verr',G.mae.toFixed(2),G.mae<15?'g':G.mae<40?'a':'r');
+    document.getElementById('feq').textContent=`y = ${G.slope.toFixed(2)}x + ${G.inter.toFixed(2)}`;
+    document.getElementById('fsub').textContent='fitted · '+G.pts.length+' points';
+    const pct=Math.round(G.r2*100);
+    const fb=document.getElementById('fitbar');
+    if(fb){fb.style.width=pct+'%';
+      fb.style.background=G.r2>=.85?'var(--green2)':G.r2>=.5?'var(--amber)':'var(--red)';}
+    document.getElementById('fitlbl').textContent=
+      G.r2>=.85?`Good fit — R² = ${pct}%`:G.r2>=.5?`Moderate — R² = ${pct}%`:`Weak fit — R² = ${pct}%`;
+  }else if(!G.fitted){
+    sv('vm','—','');sv('vb2','—','');sv('vr2','—','');sv('verr','—','');
+    document.getElementById('feq').textContent='y = mx + b';
+    document.getElementById('fsub').textContent='waiting for data';
+  }
+  sv('vpts',G.pts.length,'b');
+}
+
+function drawLC(){
+  if(!xLc||!cLc)return;
+  const c=xLc,cw=cLc.width,ch=cLc.height,dk=G.dark;
+  c.clearRect(0,0,cw,ch);c.fillStyle=dk?'#070c1a':'#eef2fb';c.fillRect(0,0,cw,ch);
+  const h=G.errHist;if(h.length<2)return;
+  const mn=Math.min(...h),mx=Math.max(...h),rng=Math.max(mx-mn,.01),p=3;
+  const lx=i=>p+(i/(h.length-1))*(cw-p*2);
+  const ly=v=>ch-p-((v-mn)/rng)*(ch-p*2);
+  c.beginPath();h.forEach((v,i)=>i===0?c.moveTo(lx(i),ly(v)):c.lineTo(lx(i),ly(v)));
+  c.lineTo(lx(h.length-1),ch-p);c.lineTo(p,ch-p);c.closePath();
+  c.fillStyle=dk?'rgba(16,185,129,.1)':'rgba(5,150,105,.08)';c.fill();
+  c.beginPath();h.forEach((v,i)=>i===0?c.moveTo(lx(i),ly(v)):c.lineTo(lx(i),ly(v)));
+  c.strokeStyle=dk?'#34d399':'#059669';c.lineWidth=2;c.stroke();
+}
+
+/* ------------------------------------
+   STEP ENGINE
+------------------------------------ */
+function goStep(n, showDialog=false){
+  G.step=Math.max(0,Math.min(G.nS-1,n));
+  setInstr(G.step);buildStepBar();buildStepDots();
+  if(showDialog) showStepDialog(G.step, null);
+  drawBG();
+}
+
+function buildStepBar(){
+  const el=document.getElementById('stepbar');el.innerHTML='';
+  STEPS.forEach((s,i)=>{
+    const d=document.createElement('div');
+    d.className='stp'+(i<G.step?' done':i===G.step?' active':'');
+    d.onclick=()=>{if(i<=G.step){
+      goStep(i);
+      showStepDialog(i,null);
+    }};
+    d.innerHTML=`<div class="stp-n">${i<G.step?'✓':(i+1)}</div><span>${s.lbl}</span>`;
+    el.appendChild(d);
+  });
+}
+function buildStepDots(){
+  const el=document.getElementById('sdots');el.innerHTML='';
+  for(let i=0;i<G.nS;i++){
+    const d=document.createElement('div');
+    d.className='sd'+(i<G.step?' done':i===G.step?' active':' locked');
+    d.title=STEPS[i].lbl;el.appendChild(d);
+  }
+}
+
+/* ------------------------------------
+   ACTIONS
+------------------------------------ */
+function doFitLine(){
+  calcReg();G.fitted=true;
+  toast('Line fitted — R² = '+G.r2.toFixed(2));hideCoach();
+  const rng=getR(),mx3=(rng.x0+rng.x1)/2;
+  addCallout(cxf(mx3)-88,cyf(G.slope*mx3+G.inter)-76,
+    'Best fit line<br>Minimises Σ(error²)','green',4500);
+  addCallout(cxf(rng.x0)+5,cyf(G.slope*rng.x0+G.inter)-50,
+    'b = '+G.inter.toFixed(1)+'<br>(y-intercept)','amber',4000);
+  setTimeout(()=>goStep(2,true),500);
+}
+
+function loadDS(key){
+  const d=DS[key];G.dsActive=key;
+  G.pts=d.points.map(p=>({
+    x:p.x,
+    y:p.y+(Math.random()-.5)*G.noise*.06*(d.points[d.points.length-1].y/100)
+  }));
+  G.dsLabels=d.points.map(p=>p.label);
+  calcReg();G.fitted=true;
+  toast(d.title+' loaded');hideCoach();
+  document.getElementById('dsc-title').textContent=d.title;
+  document.getElementById('dsc-body').innerHTML=
+    `<div class="dsc-row"><div class="dsc-dot"></div><span><b>x:</b> ${d.xLabel}</span></div>`+
+    `<div class="dsc-row"><div class="dsc-dot g"></div><span><b>y:</b> ${d.yLabel}</span></div>`+
+    `<div class="dsc-row"><div class="dsc-dot"></div><span>${d.story}</span></div>`;
+  document.getElementById('ds-card').classList.add('show');
+  addCallout(G.W/2-90,PAD.t+8,
+    'Real data loaded<br>Each dot = one actual observation','blue',5000);
+  setTimeout(()=>{
+    goStep(6,false);
+    showStepDialog(6,()=>{
+      showCoach('📈','Interpret the R² Score',
+        d.insight+'<br><br>Look at the <b>R² score</b> in the left panel. How well does a straight line explain this real relationship?',
+        [{label:'View Summary',cls:'pri',fn:showSummary}]);
+    });
+  },600);
+  drawBG();
+}
+
+/* ------------------------------------
+   CANVAS EVENTS
+------------------------------------ */
+function setupEvents(){
+  if(!cIx)return;
+  cIx.style.cursor='crosshair';
+
+  cIx.addEventListener('click',e=>{
+    if(!document.getElementById('intro').classList.contains('off'))return;
+    if(document.getElementById('step-dialog').classList.contains('on'))return;
+    const rect=cIx.getBoundingClientRect();
+    const mx=e.clientX-rect.left,my=e.clientY-rect.top;
+    const xv=dxf(mx),yv=dyf(my);
+
+    // step 2: tap a point
+    if(G.step===2&&G.fitted){
+      let ni=-1;
+      G.pts.forEach((p,i)=>{if(Math.hypot(cxf(p.x)-mx,cyf(p.y)-my)<14)ni=i;});
+      if(ni>=0){
+        G.hiIdx=ni;
+        const pred=G.slope*G.pts[ni].x+G.inter;
+        const err=Math.abs(G.pts[ni].y-pred);
+        const d=G.dsActive?DS[G.dsActive]:null;
+        addCallout(mx-80,my-104,
+          `Actual: ${fmt(G.pts[ni].y)}${d?d.yUnit:''}<br>Predicted: ${fmt(pred)}${d?d.yUnit:''}<br>Error: ${fmt(err)}`,
+          'red',4200);
+        setTimeout(()=>{G.hiIdx=-1;},4200);
+        if(!G.stepDone[2]){G.stepDone[2]=true;
+          setTimeout(()=>goStep(3,true),2200);}
+        return;
+      }
+    }
+
+    // step 4: add outlier
+    if(G.step===4&&G.fitted&&G.pts.length>4){
+      G.pts.push({x:xv,y:yv});G.sparks.push({x:mx,y:my,age:0});calcReg();
+      const ys2=G.pts.map(p=>p.y);
+      const my2=ys2.reduce((a,b)=>a+b)/ys2.length;
+      const std=Math.sqrt(ys2.reduce((a,y)=>a+(y-my2)**2,0)/ys2.length);
+      if(Math.abs(yv-(G.slope*xv+G.inter))>std*1.6){
+        addCallout(mx-80,my-88,
+          `Outlier detected<br>Line shifted<br>R² = ${G.r2.toFixed(2)}`,'amber',4500);
+        toast('Outlier added — observe the shift in the line and R²');
+        if(!G.stepDone[4]){G.stepDone[4]=true;
+          setTimeout(()=>{
+            goStep(5,false);
+            showStepDialog(5,()=>{
+              showCoach('🌍','Load a Real Dataset',
+                'One outlier distorted the entire line and reduced R². This is why <b>data cleaning matters</b>. Now load a real dataset — each dot carries its actual values.',
+                [
+                  {label:'📚 Study Hours',cls:'grn',fn:()=>loadDS('study')},
+                  {label:'🏠 House Prices',cls:'',fn:()=>loadDS('house')},
+                  {label:'📢 Ad Spend',cls:'',fn:()=>loadDS('ads')},
+                ]);
+            });
+          },2200);}
+      }
+      drawBG();return;
+    }
+
+    // default: place point
+    if(G.step<=1||G.step===4){
+      G.pts.push({x:xv,y:yv});G.sparks.push({x:mx,y:my,age:0});calcReg();
+      if(G.pts.length>=5&&!G.stepDone[0]){G.stepDone[0]=true;
+        setTimeout(()=>{
+          goStep(1,false);
+          showStepDialog(1,()=>{
+            showCoach('📐','Fit the Regression Line',
+              'You have '+G.pts.length+' data points. Click <b>Fit the Line</b> to run the OLS algorithm and find the best fit line.',
+              [{label:'Fit the Line',cls:'pri',fn:doFitLine}]);
+          });
+        },300);}
+      drawBG();
+    }
+  });
+
+  cIx.addEventListener('mousemove',e=>{
+    if(!document.getElementById('intro').classList.contains('off'))return;
+    if(document.getElementById('step-dialog').classList.contains('on'))return;
+    const rect=cIx.getBoundingClientRect();
+    const mx=e.clientX-rect.left,my=e.clientY-rect.top;
+    G.predX=dxf(mx);
+    // tooltip on hover
+    let found=false;
+    G.pts.forEach((p,i)=>{
+      if(Math.hypot(cxf(p.x)-mx,cyf(p.y)-my)<12){
+        const pred=G.fitted?G.slope*p.x+G.inter:null;
+        const d=G.dsActive?DS[G.dsActive]:null;
+        const tip=document.getElementById('tip');
+        tip.style.display='block';
+        tip.style.left=(e.clientX+13)+'px';tip.style.top=(e.clientY-8)+'px';
+        tip.innerHTML=(G.dsLabels&&G.dsLabels[i]?'<b>'+G.dsLabels[i]+'</b><br>':'')+
+          (d?d.xLabel+': ':'x = ')+fmt(p.x)+(d?' '+d.xUnit:'')+'<br>'+
+          (d?d.yLabel+': ':'y = ')+fmt(p.y)+(d?' '+d.yUnit:'')+
+          (pred!==null?`<br>Predicted: ${fmt(pred)}${d?' '+d.yUnit:''}<br>Error: ${fmt(Math.abs(p.y-pred))}`:'');
+        found=true;
+      }
+    });
+    if(!found)document.getElementById('tip').style.display='none';
+    // predict mode
+    if(G.step>=3&&G.fitted){
+      G.predMode=true;
+      if(!G.stepDone[3]){G.stepDone[3]=true;
+        addCallout(Math.min(mx+10,G.W-190),Math.max(my-68,PAD.t),
+          'Live prediction<br>ŷ = mx + b','green',3800);
+        setTimeout(()=>{if(G.step===3)goStep(4,true);},2500);
+      }
+    }else G.predMode=false;
+  });
+
+  cIx.addEventListener('mouseleave',()=>{
+    document.getElementById('tip').style.display='none';G.predX=null;});
+
+  cIx.addEventListener('touchstart',e=>{
+    e.preventDefault();
+    const t=e.touches[0];
+    cIx.dispatchEvent(new MouseEvent('click',{clientX:t.clientX,clientY:t.clientY}));
+  },{passive:false});
+}
+
+/* ------------------------------------
+   CONTROLS
+------------------------------------ */
+function togV(k){
+  const m={line:'vLine',err:'vErr',conf:'vConf',mean:'vMean'};
+  G[m[k]]=!G[m[k]];
+  document.getElementById('tg-'+k).classList.toggle('on',G[m[k]]);drawBG();
+}
+function setNoise(v){G.noise=v;document.getElementById('vnoise').textContent=v;}
+function doTheme(){
+  G.dark=!G.dark;
+  G.dark?document.documentElement.classList.add('dark'):document.documentElement.classList.remove('dark');
+  document.getElementById('thmbtn').textContent=G.dark?'☀️':'🌙';drawBG();
+}
+
+function startLab(){
+  document.getElementById('intro').classList.add('off');
+  document.getElementById('hbtn-reset').style.display='';
+  goStep(0,false);
+  showStepDialog(0, ()=>{
+    showCoach('📍','Add Your First Data Points',
+      'Click anywhere on the canvas to place observations. Each click = one (x, y) data point. Place <b>at least 5 points</b> in a diagonal pattern.',
+      []);
+  });
+}
+
+function fullReset(){
+  G.pts=[];G.slope=0;G.inter=0;G.r2=0;G.mae=0;G.errHist=[];
+  G.fitted=false;G.predMode=false;G.predX=null;G.hiIdx=-1;
+  G.sparks=[];G.callouts=[];G.step=0;G.stepDone=Array(8).fill(false);
+  G.dsActive=null;G.dsLabels=null;
+  document.getElementById('summary').classList.remove('on');
+  document.getElementById('intro').classList.remove('off');
+  document.getElementById('ds-card').classList.remove('show');
+  document.getElementById('hbtn-reset').style.display='none';
+  document.getElementById('step-dialog').classList.remove('on');
+  hideCoach();clearCallouts();buildStepBar();buildStepDots();drawBG();
+}
+
+/* ------------------------------------
+   QUIZ
+------------------------------------ */
+const QS=[
+  {q:'Slope (m) = 3. If x increases by 4, how much does y change?',
+   o:['3','4','12','7'],a:2,fb:'Correct. Δy = slope × Δx = 3 × 4 = 12.'},
+  {q:'R² = 0.93. What does this tell you?',
+   o:['93 data points used','93% of variation in y is explained by x','The slope is 0.93','93% test accuracy'],
+   a:1,fb:'Correct. R² measures the fraction of variance in y that the line accounts for.'},
+  {q:'You add a point far outside the cluster. What happens?',
+   o:['No effect','Line shifts toward it and R² decreases','R² always improves','Line becomes vertical'],
+   a:1,fb:'Correct. Outliers generate large squared errors that pull the regression line.'},
+  {q:'Equation: y = 2x + 5. Predicted y when x = 7?',
+   o:['12','14','19','9'],a:2,
+   fb:'Correct. y = 2(7) + 5 = 14 + 5 = 19.'},
+];
+let qI=0;
+function openQuiz(){
+  qI=Math.floor(Math.random()*QS.length);const q=QS[qI];
+  document.getElementById('qq').textContent=q.q;
+  const opts=document.getElementById('qopts');opts.innerHTML='';
+  q.o.forEach((o,i)=>{
+    const b=document.createElement('button');b.className='qopt';
+    b.textContent=['A','B','C','D'][i]+'. '+o;
+    b.onclick=()=>{
+      document.querySelectorAll('.qopt').forEach((x,j)=>{
+        x.className='qopt'+(j===q.a?' ok':j===i&&i!==q.a?' bad':'');x.onclick=null;
+      });
+      const fb=document.getElementById('qfb');fb.className='qfb on';
+      fb.style.cssText=`display:block;background:${i===q.a?'var(--glt)':'var(--rlt)'};color:${i===q.a?'var(--green2)':'var(--red)'};border:1px solid ${i===q.a?'var(--green2)':'var(--red)'};border-radius:7px;`;
+      fb.textContent=(i===q.a?'✓ ':'✗ ')+q.fb;
+    };opts.appendChild(b);
+  });
+  document.getElementById('qfb').className='qfb';
+  document.getElementById('quiz').classList.add('on');
+}
+function closeQuiz(){document.getElementById('quiz').classList.remove('on');}
+
+/* ------------------------------------
+   SUMMARY
+------------------------------------ */
+const SUM=[
+  {e:'📍',t:'Scatter Plot',d:'Raw data as points. Each dot = one (x, y) observation.'},
+  {e:'📐',t:'Best Fit Line (OLS)',d:'Minimises the sum of squared vertical errors across all points.'},
+  {e:'🎯',t:'Prediction Error',d:'Actual y minus predicted ŷ. OLS finds the line where total squared error is lowest.'},
+  {e:'📏',t:'Slope & Intercept',d:'m = rate of change per unit x. b = y value when x = 0. The learned parameters.'},
+  {e:'🔭',t:'Predictions',d:'Fitted model outputs ŷ for any x, including values unseen during training.'},
+  {e:'⚠️',t:'Outliers',d:'Extreme points pull the line, increasing error for all other data points.'},
+  {e:'🌍',t:'Real Data',d:'Real data has noise. Regression identifies the underlying linear signal within it.'},
+  {e:'📈',t:'R² Score',d:'0 = no fit. 1 = perfect fit. R² = 0.9 means x explains 90% of variance in y.'},
+];
+function showSummary(){
+  const g=document.getElementById('sumgrid');g.innerHTML='';
+  SUM.forEach(s=>{
+    const d=document.createElement('div');d.className='sum-card';
+    d.innerHTML=`<div class="sum-e">${s.e}</div><div class="sum-ct">${s.t}</div><div class="sum-cd">${s.d}</div>`;
+    g.appendChild(d);
+  });
+  document.getElementById('summary').classList.add('on');
+}
+
+/* ------------------------------------
+   HELPERS
+------------------------------------ */
+function niceStep(v){
+  const e=Math.floor(Math.log10(Math.max(v,1e-9)));
+  const f=v/Math.pow(10,e);
+  return(f<1.5?1:f<3?2:f<7?5:10)*Math.pow(10,e);
+}
+function fmt(v){
+  if(v===null||v===undefined||isNaN(v))return'?';
+  return Math.abs(v)<10?v.toFixed(1):Math.round(v).toString();
+}
+function ln(c,x1,y1,x2,y2){c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();}
+function rr(c,x,y,w,h,r){
+  c.beginPath();c.moveTo(x+r,y);c.lineTo(x+w-r,y);
+  c.arcTo(x+w,y,x+w,y+r,r);c.lineTo(x+w,y+h-r);
+  c.arcTo(x+w,y+h,x+w-r,y+h,r);c.lineTo(x+r,y+h);
+  c.arcTo(x,y+h,x,y+h-r,r);c.lineTo(x,y+r);
+  c.arcTo(x,y,x+r,y,r);c.closePath();
+}
+
+/* ------------------------------------
+   INIT
+------------------------------------ */
+window.addEventListener('resize',()=>{resize();renderCallouts();});
+window.addEventListener('load',()=>{
+  resize();buildStepBar();buildStepDots();setupEvents();
+  requestAnimationFrame(loop);
+  setTimeout(resize,100);
+  setTimeout(resize,400);
+  // Wire all buttons via addEventListener (CSP-safe, no inline onclick)
+  const on=(id,fn)=>{const e=document.getElementById(id);if(e)e.addEventListener('click',fn);};
+  on('btn-quiz',    openQuiz);
+  // Drawer toggle
+  on('drawer-btn', ()=>{
+    document.getElementById('side').classList.toggle('open');
+    document.getElementById('side-overlay').classList.toggle('on');
+  });
+  document.getElementById('side-overlay').addEventListener('click', ()=>{
+    document.getElementById('side').classList.remove('open');
+    document.getElementById('side-overlay').classList.remove('on');
+  });
+  on('btn-start1',  startLab);
+  on('btn-quiz-close', closeQuiz);
+  on('btn-summary-reset', fullReset);
+  on('hbtn-reset',  fullReset);
+  on('thmbtn',      doTheme);
+  on('dlg-ok',      closeStepDialog);
+  // Toggle buttons
+  on('tg-line', ()=>togV('line'));
+  on('tg-err',  ()=>togV('err'));
+  on('tg-conf', ()=>togV('conf'));
+  on('tg-mean', ()=>togV('mean'));
+  // Noise slider
+  const ns=document.getElementById('vnoise-range');
+  if(!ns){
+    // find by type range
+    document.querySelectorAll('input[type=range]').forEach(r=>{
+      r.addEventListener('input',()=>setNoise(+r.value));
+    });
+  }
+});
+
+</script>
+</body>
+</html>

@@ -1,0 +1,2930 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PizzAI Express — AI Concepts in Action</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --primary: #ff5733;
+  --primary-dark: #c4421e;
+  --accent: #2196F3;
+  --accent-dark: #1565C0;
+  --success: #4CAF50;
+  --warn: #FFC107;
+  --danger: #f44336;
+  --dark: #1a1a2e;
+  --panel: #ffffff;
+  --panel-bg: rgba(255,255,255,0.97);
+  --muted: #666;
+  --border: #e0e0e0;
+
+  /* Sensor accent colors (FIX #4) */
+  --cam-color: #2196F3;
+  --lidar-color: #00C853;
+  --radar-color: #FF6D00;
+}
+
+body {
+  font-family: 'Segoe UI', Arial, sans-serif;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  padding: 12px;
+  font-size: 13px;
+  min-height: 100vh;
+  color: #222;
+}
+
+/* ---------- HEADER ---------- */
+.header {
+  max-width: 1100px;
+  margin: 0 auto 12px;
+  background: rgba(255,255,255,0.97);
+  padding: 10px 16px;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  position: relative;
+}
+.header h1 {
+  color: #1a1a2e;
+  font-size: 20px;
+  text-align: center;
+  flex: 1;
+  min-width: 200px;
+}
+.header-info {
+  width: 28px; height: 28px;
+  background: var(--success);
+  color: #fff;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: bold; font-size: 14px;
+  cursor: pointer;
+  border: 2px solid #fff;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+  transition: transform 0.2s;
+}
+.header-info:hover { transform: scale(1.15); }
+
+/* ---------- JOURNEY PROGRESS ---------- */
+.journey {
+  max-width: 1100px;
+  margin: 0 auto 12px;
+  background: var(--panel-bg);
+  padding: 10px 14px;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+}
+.journey-track {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  position: relative;
+  gap: 4px;
+}
+.journey-track::before {
+  content: '';
+  position: absolute;
+  top: 18px; left: 18px; right: 18px;
+  height: 3px;
+  background: var(--border);
+  z-index: 0;
+}
+.journey-track::after {
+  content: '';
+  position: absolute;
+  top: 18px; left: 18px;
+  height: 3px;
+  width: var(--progress, 0%);
+  background: linear-gradient(90deg, var(--primary), var(--warn));
+  z-index: 1;
+  transition: width 0.6s ease;
+}
+.journey-node {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+.journey-dot {
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  transition: all 0.4s;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+.journey-node.active .journey-dot {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+  transform: scale(1.15);
+  box-shadow: 0 0 0 4px rgba(255,87,51,0.25);
+}
+.journey-node.done .journey-dot {
+  background: var(--success);
+  border-color: var(--success);
+  color: #fff;
+}
+.journey-label {
+  margin-top: 4px;
+  font-size: 10px;
+  color: #333;
+  text-align: center;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+/* ---------- MAIN GRID ---------- */
+.main {
+  max-width: 1100px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 12px;
+  align-items: stretch;   /* Both columns stretch to equal height */
+}
+@media (max-width: 800px) {
+  .main { grid-template-columns: 1fr; }
+}
+
+/* ---------- SCENE ---------- */
+.scene-wrap {
+  background: var(--panel-bg);
+  border-radius: 14px;
+  padding: 12px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  /* Make scene-wrap a flex column so .scene can stretch to fill it */
+  display: flex;
+  flex-direction: column;
+  min-height: 320px;
+}
+.scene {
+  position: relative;
+  width: 100%;
+  /* Stretch to fill the panel — keeps the scene the same height as
+     the dashboard column on the right, so there's no white space
+     below as the log grows. */
+  flex: 1 1 auto;
+  min-height: 300px;
+  border: 3px solid #333;
+  border-radius: 10px;
+  overflow: hidden;
+  background: linear-gradient(to bottom, #FFB88C 0%, #87CEEB 30%, #87CEEB 50%);
+}
+
+/* Sky with sun */
+.sun {
+  position: absolute;
+  top: 14px; right: 20%;
+  width: 36px; height: 36px;
+  background: radial-gradient(circle, #FFE066 30%, #FFB347 70%);
+  border-radius: 50%;
+  box-shadow: 0 0 24px rgba(255,200,100,0.8);
+  z-index: 1;
+}
+
+/* Clouds */
+.cloud {
+  position: absolute;
+  background: rgba(255,255,255,0.9);
+  border-radius: 50px;
+  z-index: 1;
+}
+.cloud::before, .cloud::after {
+  content: '';
+  position: absolute;
+  background: rgba(255,255,255,0.9);
+  border-radius: 50%;
+}
+.cloud-1 {
+  top: 18px; width: 50px; height: 14px;
+  animation: cloudDrift1 40s linear infinite;
+}
+.cloud-1::before { width: 22px; height: 22px; top: -10px; left: 8px; }
+.cloud-1::after  { width: 18px; height: 18px; top: -8px; left: 26px; }
+.cloud-2 {
+  top: 38px; width: 40px; height: 12px;
+  animation: cloudDrift2 55s linear infinite;
+}
+.cloud-2::before { width: 18px; height: 18px; top: -8px; left: 6px; }
+.cloud-2::after  { width: 14px; height: 14px; top: -6px; left: 20px; }
+@keyframes cloudDrift1 {
+  0%   { left: -60px; }
+  100% { left: 110%; }
+}
+@keyframes cloudDrift2 {
+  0%   { left: -50px; }
+  100% { left: 110%; }
+}
+
+/* City skyline */
+.skyline {
+  position: absolute;
+  bottom: 50%;
+  left: 0; right: 0;
+  height: 50px;
+  z-index: 2;
+}
+.building {
+  position: absolute;
+  bottom: 0;
+  background: linear-gradient(to bottom, #3a506b, #1c2541);
+  border-top: 2px solid #5bc0be;
+}
+.building::before {
+  content: '';
+  position: absolute;
+  top: 4px; left: 4px; right: 4px; bottom: 4px;
+  background-image:
+    linear-gradient(to right, transparent 40%, rgba(255,230,100,0.4) 40% 60%, transparent 60%),
+    linear-gradient(to bottom, transparent 20%, rgba(0,0,0,0.2) 20% 25%, transparent 25% 45%, rgba(0,0,0,0.2) 45% 50%, transparent 50% 70%, rgba(0,0,0,0.2) 70% 75%, transparent 75%);
+  opacity: 0.8;
+}
+/* Buildings shifted to leave space for shop (left) and home (right) */
+.b1 { left: 22%; width: 28px; height: 40px; }
+.b2 { left: 32%; width: 28px; height: 55px; }
+.b3 { left: 42%; width: 40px; height: 32px; }
+.b4 { left: 56%; width: 32px; height: 48px; }
+.b5 { left: 68%; width: 36px; height: 38px; }
+
+/* Sidewalk - made taller so shop & home can sit ON it (FIX #2 + #6) */
+.sidewalk {
+  position: absolute;
+  left: 0; right: 0;
+  bottom: 50%;
+  height: 28px;
+  background: linear-gradient(to bottom, #b0bcc7, #7d8a96);
+  border-bottom: 2px solid #343a40;
+  z-index: 2;
+  /* sidewalk pattern */
+  background-image:
+    linear-gradient(to right, rgba(0,0,0,0.15) 1px, transparent 1px),
+    linear-gradient(to bottom, #b0bcc7, #7d8a96);
+  background-size: 24px 100%, 100% 100%;
+}
+
+/* Road */
+/* ============================================================ */
+/* ROAD WITH MOTION — TWO TIERS                                 */
+/*   .driving       = baseline cruise (always on while moving)   */
+/*   .driving-fast  = burst speed (during 2s travel transitions) */
+/* ============================================================ */
+.road {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 50%;
+  background:
+    repeating-linear-gradient(
+      to right,
+      transparent 0,
+      transparent 40px,
+      rgba(255,255,255,0.04) 40px,
+      rgba(255,255,255,0.04) 50px
+    ),
+    linear-gradient(to bottom, #444 0%, #2a2a2a 100%);
+  background-size: 90px 100%, 100% 100%;
+  background-position: 0 0, 0 0;
+  z-index: 2;
+}
+/* Baseline: tarmac flows gently */
+.scene.driving .road {
+  animation: tarmacFlow 1.2s linear infinite;
+}
+/* Burst: tarmac flows fast */
+.scene.driving.driving-fast .road {
+  animation: tarmacFlow 0.5s linear infinite;
+}
+@keyframes tarmacFlow {
+  from { background-position: 0 0, 0 0; }
+  to   { background-position: -90px 0, 0 0; }
+}
+
+/* Lane markings — bigger, brighter dashes that visibly flow past.
+   Two tiers of motion: baseline cruise + burst-speed acceleration. */
+.lane {
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  height: 4px;
+  background: repeating-linear-gradient(
+    to right,
+    #FFD700 0 28px,
+    transparent 28px 56px
+  );
+  background-size: 56px 100%;
+  background-position: 0 0;
+  border-radius: 2px;
+  transition: height 0.3s, box-shadow 0.3s, filter 0.3s;
+}
+
+/* ====== TIER 1: BASELINE CRUISE (always on while unfrozen) ====== */
+.scene.driving .lane {
+  height: 5px;
+  box-shadow: 0 0 8px rgba(255,215,0,0.6), 0 0 3px rgba(255,255,255,0.5);
+  filter: brightness(1.1);
+  animation: laneFlow 0.85s linear infinite;
+}
+/* Parallax — different speeds per lane (cruise). Top is farthest =
+   slowest, bottom is closest = fastest */
+.scene.driving .lane-top    {
+  animation: laneFlow 1.4s linear infinite;
+  height: 4px;
+}
+.scene.driving .lane-mid-up {
+  animation: laneFlow 1.05s linear infinite;
+  height: 4px;
+}
+.scene.driving .lane-middle {
+  animation: laneFlow 0.7s linear infinite;
+  height: 5px;
+}
+.scene.driving .lane-bottom {
+  animation: laneFlow 0.4s linear infinite;
+  height: 6px;
+  box-shadow: 0 0 12px rgba(255,215,0,0.8), 0 0 5px rgba(255,255,255,0.7);
+}
+
+/* ====== TIER 2: BURST SPEED (during 2s move transitions) ====== */
+.scene.driving.driving-fast .lane {
+  filter: blur(0.6px) brightness(1.2);
+  animation-duration: 0.4s;
+}
+.scene.driving.driving-fast .lane-top {
+  animation-duration: 0.7s;
+  filter: blur(0.4px) brightness(1.1);
+  height: 4px;
+}
+.scene.driving.driving-fast .lane-mid-up {
+  animation-duration: 0.55s;
+  filter: blur(0.5px) brightness(1.15);
+  height: 4px;
+}
+.scene.driving.driving-fast .lane-middle {
+  animation-duration: 0.35s;
+  filter: blur(0.7px) brightness(1.2);
+  height: 5px;
+}
+.scene.driving.driving-fast .lane-bottom {
+  animation-duration: 0.18s;
+  filter: blur(1.2px) brightness(1.3);
+  height: 7px;
+  box-shadow: 0 0 16px rgba(255,215,0,1), 0 0 6px rgba(255,255,255,0.9);
+}
+
+@keyframes laneFlow {
+  from { background-position: 0 0; }
+  to   { background-position: -112px 0; }
+}
+
+.lane-top    { top: 14%; }
+.lane-mid-up { top: 38%; }
+.lane-middle { top: 62%; }
+.lane-bottom { top: 86%; }
+
+/* Speed-streak overlay — subtle when cruising, strong during burst */
+.speed-streaks {
+  position: absolute;
+  left: 0; right: 0;
+  bottom: 0;
+  height: 50%;
+  pointer-events: none;
+  z-index: 4;
+  opacity: 0;
+  background: repeating-linear-gradient(
+    to right,
+    transparent 0 60px,
+    rgba(255,255,255,0.18) 60px 64px,
+    transparent 64px 140px
+  );
+  background-size: 140px 100%;
+  transition: opacity 0.3s;
+}
+.scene.driving .speed-streaks {
+  opacity: 0.4;     /* faint when cruising */
+  animation: streakFlow 0.5s linear infinite;
+}
+.scene.driving.driving-fast .speed-streaks {
+  opacity: 1;       /* bright during burst */
+  animation: streakFlow 0.22s linear infinite;
+}
+@keyframes streakFlow {
+  from { background-position: 0 70%; }
+  to   { background-position: -140px 70%; }
+}
+
+/* Sidewalk flow — gentle baseline, faster during burst */
+.scene.driving .sidewalk {
+  animation: sidewalkFlow 1s linear infinite;
+}
+.scene.driving.driving-fast .sidewalk {
+  animation: sidewalkFlow 0.5s linear infinite;
+}
+@keyframes sidewalkFlow {
+  from { background-position: 0 0, 0 0; }
+  to   { background-position: -24px 0, 0 0; }
+}
+
+/* Clouds — gentle drift while cruising, fast during burst */
+.scene.driving .cloud-1 { animation-duration: 18s !important; }
+.scene.driving .cloud-2 { animation-duration: 24s !important; }
+.scene.driving.driving-fast .cloud-1 { animation-duration: 6s !important; }
+.scene.driving.driving-fast .cloud-2 { animation-duration: 8s !important; }
+
+/* Trees / lampposts */
+.lamp {
+  position: absolute;
+  bottom: 50%;
+  width: 3px;
+  height: 22px;
+  background: #333;
+  z-index: 3;
+  transition: left 0.1s linear;
+}
+.lamp::before {
+  content: '';
+  position: absolute;
+  top: -6px; left: -5px;
+  width: 13px; height: 8px;
+  background: #FFD54F;
+  border-radius: 50%;
+  box-shadow: 0 0 8px rgba(255,213,79,0.7);
+}
+.lamp-1 { left: 38%; }
+.lamp-2 { left: 62%; }
+
+/* When CRUISING — lamps drift past slowly */
+.scene.driving .lamp { animation: lampStreak 4.5s linear infinite; }
+.scene.driving .lamp-2 { animation-delay: -2.25s; }
+/* When in BURST — lamps streak past fast */
+.scene.driving.driving-fast .lamp { animation: lampStreak 1.6s linear infinite; }
+.scene.driving.driving-fast .lamp-2 { animation-delay: -0.8s; }
+@keyframes lampStreak {
+  0%   { left: 105%; opacity: 0; }
+  10%  { opacity: 1; }
+  90%  { opacity: 1; }
+  100% { left: -10%; opacity: 0; }
+}
+
+/* ============================================================ */
+/* FIX #2 + #6: Shop and Home sit ON the sidewalk near buildings */
+/* They are anchored to bottom: 50% (top of sidewalk) so the BASE
+   of each landmark rests on the sidewalk surface (the "floor")   */
+/* ============================================================ */
+.landmark {
+  position: absolute;
+  bottom: 50%;          /* sits ON sidewalk floor */
+  z-index: 4;
+  text-align: center;
+  line-height: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: landmarkAppear 0.6s ease-out;
+}
+@keyframes landmarkAppear {
+  0%   { opacity: 0; transform: translateY(8px) scale(0.8); }
+  60%  { opacity: 1; transform: translateY(-3px) scale(1.08); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.landmark .icon {
+  font-size: 36px;
+  display: block;
+  filter: drop-shadow(0 3px 4px rgba(0,0,0,0.4));
+  line-height: 1;
+}
+.landmark .label {
+  font-size: 9px;
+  background: #fff;
+  padding: 2px 6px;
+  border-radius: 4px;
+  margin-top: 2px;
+  display: inline-block;
+  font-weight: bold;
+  color: #333;
+  border: 1.5px solid #333;
+  box-shadow: 0 2px 3px rgba(0,0,0,0.2);
+}
+.restaurant { left: 3%; }
+.home       { right: 3%; }
+.home-done .icon { animation: bounce 0.6s ease infinite alternate; }
+@keyframes bounce {
+  from { transform: translateY(0); }
+  to   { transform: translateY(-6px); }
+}
+
+/* ============================================================ */
+/* AUTONOMOUS PIZZA DELIVERY POD — Nuro/Domino's style          */
+/* No driver, just a rounded white pod with rooftop sensor dome,*/
+/* big red+blue side branding panel, "SELF-DRIVING" label, and  */
+/* small black wheels tucked under the body. This matches a     */
+/* real autonomous delivery vehicle — perfect for an AI lesson. */
+/* ============================================================ */
+.car {
+  position: absolute;
+  bottom: 30%;
+  left: 3%;
+  width: 96px;
+  height: 56px;
+  z-index: 10;
+  transition: left 2s cubic-bezier(.25,.46,.45,.94), bottom 1.2s ease;
+  animation: idleBob 0.8s ease-in-out infinite alternate;
+}
+.car.frozen {
+  animation: none;
+}
+@keyframes idleBob {
+  from { transform: translateY(0); }
+  to   { transform: translateY(-1.5px); }
+}
+
+/* ============ ROOFTOP PIZZA SIGN ============
+   Real pizza delivery cars (Domino's, Pizza Hut, Papa John's)
+   all use a flat illuminated sign on the roof. Bright red & yellow
+   colors with "PIZZA" text — instantly readable as pizza delivery
+   and avoids the blue/cyan emergency-vehicle palette entirely. */
+.pizza-sign {
+  position: absolute;
+  top: -16px; left: 50%;
+  transform: translateX(-50%);
+  width: 54px; height: 18px;
+  background:
+    /* Yellow body with red top stripe */
+    linear-gradient(to bottom,
+      #d32f2f 0%,
+      #d32f2f 32%,
+      #ffeb3b 32%,
+      #ffd600 100%);
+  border-radius: 4px 4px 2px 2px;
+  border: 1.5px solid #5d2e00;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 1px;
+  font-family: 'Arial Black', sans-serif;
+  font-size: 8px;
+  font-weight: 900;
+  color: #b71c1c;
+  letter-spacing: 1px;
+  box-shadow:
+    0 3px 5px rgba(0,0,0,0.4),
+    inset 0 1px 0 rgba(255,255,255,0.5),
+    /* Warm yellow glow */
+    0 0 10px rgba(255,193,7,0.5);
+  z-index: 4;
+  text-shadow: 0 1px 0 rgba(255,255,255,0.6);
+}
+/* Mounting posts to the roof */
+.pizza-sign::before {
+  content: '';
+  position: absolute;
+  bottom: -4px; left: 8px;
+  width: 2px; height: 4px;
+  background: #2c1810;
+  box-shadow: 36px 0 0 #2c1810;
+}
+/* Subtle illumination glow on the sign */
+.pizza-sign::after {
+  content: '';
+  position: absolute;
+  inset: 2px 4px;
+  background: radial-gradient(ellipse,
+    rgba(255,255,255,0.3) 0%,
+    transparent 70%);
+  pointer-events: none;
+  border-radius: 3px;
+}
+
+/* ============ MAIN POD BODY — ROUNDED WHITE SHELL ============
+   This is the autonomous vehicle's core: a single rounded white
+   pod, almost cube-shaped with heavily rounded corners. No
+   separate roof / windshield / hood — just one continuous shell. */
+.car-body {
+  position: absolute;
+  top: 6px;
+  left: 0;
+  width: 100%;
+  height: 40px;
+  background:
+    linear-gradient(to bottom,
+      #ffffff 0%,
+      #f5f5f5 50%,
+      #e0e0e0 100%);
+  border-radius: 16px 14px 8px 8px;
+  box-shadow:
+    0 4px 8px rgba(0,0,0,0.35),
+    inset 0 -3px 0 rgba(0,0,0,0.08),
+    inset 0 1px 0 rgba(255,255,255,0.9);
+  border: 1.5px solid #bdbdbd;
+  z-index: 2;
+}
+
+/* Big BRANDED SIDE PANEL — red & blue diagonal split, like the
+/* Big BRANDED SIDE PANEL — diagonal red + yellow split with a pizza
+   slice in the middle. Pizza brand palette (Pizza Hut, Papa John's
+   style). NO blue — blue+white reads as emergency vehicle. */
+.car-body::before {
+  content: '🍕';
+  position: absolute;
+  top: 8px; left: 28px;
+  width: 38px; height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  background:
+    /* Diagonal red/yellow split — warm pizza-brand palette */
+    linear-gradient(135deg,
+      #d32f2f 0%,
+      #d32f2f 48%,
+      #fff 48%,
+      #fff 52%,
+      #ffc107 52%,
+      #ffa000 100%);
+  border-radius: 4px;
+  border: 1.5px solid #fff;
+  box-shadow:
+    0 1px 2px rgba(0,0,0,0.25),
+    inset 0 0 0 2px #fff,
+    inset 0 0 0 3px #b71c1c;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.4);
+}
+
+/* Front headlight — warm yellow glow (NOT cyan/blue, which would
+   read as emergency vehicle). Pizza delivery cars have normal
+   yellow headlights. */
+.car-body::after {
+  content: '';
+  position: absolute;
+  top: 16px; right: 3px;
+  width: 7px; height: 10px;
+  background:
+    radial-gradient(ellipse at 30% 50%,
+      #fffde7 0%,
+      #ffeb3b 35%,
+      #fbc02d 70%,
+      #f57f17 100%);
+  border-radius: 4px 2px 2px 4px;
+  box-shadow:
+    0 0 8px rgba(255,235,59,0.8),
+    0 0 4px rgba(255,193,7,0.6),
+    inset 0 0 2px rgba(255,255,255,0.7);
+  border: 1px solid #6d4c00;
+  animation: headlightGlow 2.5s ease-in-out infinite;
+}
+@keyframes headlightGlow {
+  0%, 100% { box-shadow: 0 0 8px rgba(255,235,59,0.8), 0 0 4px rgba(255,193,7,0.6), inset 0 0 2px rgba(255,255,255,0.7); }
+  50%      { box-shadow: 0 0 14px rgba(255,235,59,1), 0 0 8px rgba(255,193,7,0.8), inset 0 0 2px rgba(255,255,255,0.9); }
+}
+
+/* "SELF-DRIVING" text label — tiny banner along the lower body.
+   Reused .car-handle slot since we don't have door handles on a
+   driverless pod. */
+.car-handle {
+  position: absolute;
+  top: 36px; left: 8px;
+  width: 60px; height: 6px;
+  background: #fff;
+  border-radius: 1px;
+  z-index: 4;
+  font-size: 5px;
+  font-weight: 900;
+  color: #d32f2f;
+  text-align: center;
+  line-height: 6px;
+  letter-spacing: 0.3px;
+  border: 0.5px solid #d32f2f;
+  /* Add the text via custom property so we can show it visibly */
+}
+.car-handle::before {
+  content: 'SELF-DRIVING PIZZA';
+  display: block;
+  position: absolute;
+  inset: 0;
+  font-size: 4.5px;
+  line-height: 6px;
+  font-family: 'Arial Black', sans-serif;
+}
+
+/* Tail/marker light — small red light at the rear top corner */
+.car-taillight {
+  position: absolute;
+  top: 12px; left: 4px;
+  width: 5px; height: 6px;
+  background: radial-gradient(circle, #ff8a80 20%, #d50000 80%);
+  border-radius: 2px;
+  box-shadow: 0 0 4px rgba(213,0,0,0.7);
+  border: 1px solid #4a0000;
+  z-index: 4;
+}
+
+/* Second headlight (low beam) — warm yellow circular light on the
+   upper front corner. Pairs with the main headlight from car-body::after.
+   Together they form the universal "two yellow lights at the front" pattern. */
+.car-headlight {
+  position: absolute;
+  top: 10px; right: 7px;
+  width: 6px; height: 6px;
+  background:
+    radial-gradient(circle at 35% 35%,
+      #fffde7 0%,
+      #ffeb3b 40%,
+      #fbc02d 80%,
+      #f57f17 100%);
+  border-radius: 50%;
+  border: 1px solid #8d6e00;
+  z-index: 4;
+  box-shadow:
+    0 0 6px rgba(255,235,59,0.85),
+    inset 0 0 2px rgba(255,255,255,0.8);
+}
+
+/* Pizza emblem on the rear corner — small circular badge */
+.pizza-emblem {
+  position: absolute;
+  top: 30px; left: 6px;
+  width: 16px; height: 16px;
+  background:
+    radial-gradient(circle at 35% 35%,
+      #ffe082 0%,
+      #ffb74d 60%,
+      #f57c00 100%);
+  border-radius: 50%;
+  border: 2px solid #d32f2f;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  z-index: 5;
+  box-shadow:
+    0 1px 2px rgba(0,0,0,0.3),
+    inset 0 1px 0 rgba(255,255,255,0.4);
+}
+
+/* Tiny rear sensor / lidar pod — small black box on the rear roof */
+.car-roof-sensor {
+  position: absolute;
+  top: 0; left: 6px;
+  width: 8px; height: 5px;
+  background: #1a1a1a;
+  border-radius: 2px 2px 0 0;
+  z-index: 1;
+  border: 1px solid #000;
+}
+.car-roof-sensor::before {
+  content: '';
+  position: absolute;
+  top: -2px; left: 50%;
+  transform: translateX(-50%);
+  width: 3px; height: 3px;
+  background: #ff9800;
+  border-radius: 50%;
+  box-shadow: 0 0 6px #ff9800;
+  animation: sensorBlink 1s infinite;
+}
+@keyframes sensorBlink {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.3; }
+}
+
+/* ============ WHEELS ============
+   Small black wheels tucked under the rounded body. The pod sits
+   low to the ground for a "modern delivery robot" feel. */
+.wheel {
+  position: absolute;
+  bottom: -1px;
+  width: 18px; height: 18px;
+  background:
+    radial-gradient(circle,
+      #2c2c2c 0%,
+      #1a1a1a 35%,
+      #000 75%);
+  border-radius: 50%;
+  border: 2px solid #000;
+  z-index: 6;
+  animation: wheelSpin 0.5s linear infinite;
+  box-shadow: 0 2px 3px rgba(0,0,0,0.5);
+}
+/* Hubcap — silver center with spokes */
+.wheel::before {
+  content: '';
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%,-50%);
+  width: 8px; height: 8px;
+  background:
+    radial-gradient(circle, #bdbdbd 0%, #757575 60%, #424242 100%);
+  border-radius: 50%;
+  border: 1px solid #1a1a1a;
+}
+.wheel::after {
+  content: '';
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%,-50%);
+  width: 2px; height: 8px;
+  background: #424242;
+  box-shadow:
+    1.5px 0 0 -0.5px #424242,
+    -1.5px 0 0 -0.5px #424242;
+  border-radius: 1px;
+}
+.wheel-front { left: 10px; }
+.wheel-back  { right: 10px; }
+.car.moving .wheel { animation-duration: 0.18s; }
+.car.frozen .wheel { animation-play-state: paused; }
+@keyframes wheelSpin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+/* Exhaust */
+.exhaust {
+  position: absolute;
+  bottom: 5px; left: -4px;
+  width: 8px; height: 8px;
+  background: rgba(200,200,200,0.6);
+  border-radius: 50%;
+  opacity: 0;
+  animation: puff 1.2s infinite;
+}
+.car.moving .exhaust { animation-duration: 0.7s; }
+.car.frozen .exhaust { animation: none; opacity: 0; }
+@keyframes puff {
+  0%   { opacity: 0.7; transform: translate(0,0) scale(1); }
+  100% { opacity: 0;   transform: translate(-14px,-6px) scale(2); }
+}
+
+/* Decision bubble above car */
+.bubble {
+  position: absolute;
+  bottom: 110%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #fff;
+  padding: 5px 9px;
+  border-radius: 10px;
+  font-size: 10px;
+  font-weight: bold;
+  color: var(--dark);
+  white-space: nowrap;
+  border: 2px solid var(--success);
+  box-shadow: 0 3px 8px rgba(0,0,0,0.25);
+  display: none;
+  z-index: 20;
+}
+.bubble::after {
+  content: '';
+  position: absolute;
+  top: 100%; left: 50%;
+  transform: translateX(-50%);
+  border: 5px solid transparent;
+  border-top-color: var(--success);
+}
+
+/* Sensor radar waves */
+.radar {
+  position: absolute;
+  top: 50%; left: 100%;
+  transform: translate(-50%,-50%);
+  width: 0; height: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(255,109,0,0.9);
+  pointer-events: none;
+  display: none;
+}
+.radar.on {
+  display: block;
+  animation: radarPulse 1.4s ease-out infinite;
+}
+@keyframes radarPulse {
+  0%   { width: 0; height: 0; opacity: 1; }
+  100% { width: 130px; height: 130px; opacity: 0; }
+}
+
+/* Scanning overlay */
+.scan-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, transparent 0%, rgba(0,200,83,0.25) 50%, transparent 100%);
+  background-size: 100% 30px;
+  display: none;
+  pointer-events: none;
+  z-index: 15;
+}
+.scan-overlay.on {
+  display: block;
+  animation: scanMove 2s linear infinite;
+}
+@keyframes scanMove {
+  from { background-position: 0 -30px; }
+  to   { background-position: 0 100%; }
+}
+
+/* Pedestrian + zebra */
+.pedestrian {
+  position: absolute;
+  bottom: 50%;
+  font-size: 28px;
+  display: none;
+  z-index: 8;
+  filter: drop-shadow(0 3px 3px rgba(0,0,0,0.5));
+  transition: bottom 2.8s linear;
+}
+.pedestrian.walking {
+  animation: walkSway 0.45s ease-in-out infinite;
+}
+@keyframes walkSway {
+  0%   { transform: translateX(-2px) rotate(-6deg); }
+  50%  { transform: translateX(2px)  rotate(6deg); }
+  100% { transform: translateX(-2px) rotate(-6deg); }
+}
+.zebra {
+  position: absolute;
+  bottom: 0;
+  width: 40px;
+  height: 50%;
+  display: none;
+  z-index: 3;
+  background: repeating-linear-gradient(
+    to bottom,
+    #fff 0 8px,
+    transparent 8px 16px
+  );
+  opacity: 0.85;
+}
+
+.traffic-light {
+  position: absolute;
+  top: 14%; left: 48%;
+  width: 22px; height: 58px;
+  background: #1a1a1a;
+  border-radius: 4px;
+  display: none;
+  z-index: 5;
+  padding: 4px;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+}
+.traffic-light::before {
+  content: '';
+  position: absolute;
+  top: 100%; left: 50%;
+  transform: translateX(-50%);
+  width: 4px; height: 35px;
+  background: #555;
+}
+.tl-light {
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  background: #333;
+  margin: 2px auto;
+  transition: all 0.4s;
+}
+.tl-light.on-red   { background: #ff1744; box-shadow: 0 0 10px rgba(255,23,68,0.9); }
+.tl-light.on-amber { background: #ffab00; box-shadow: 0 0 10px rgba(255,171,0,0.9); }
+.tl-light.on-green { background: #00e676; box-shadow: 0 0 10px rgba(0,230,118,0.9); }
+
+.obstacle {
+  position: absolute;
+  bottom: 22%;
+  font-size: 26px;
+  display: none;
+  z-index: 6;
+  filter: drop-shadow(0 2px 3px rgba(0,0,0,0.4));
+}
+.obstacle.warning {
+  animation: warnBlink 0.6s infinite;
+}
+@keyframes warnBlink {
+  0%, 100% { transform: scale(1);    filter: drop-shadow(0 2px 3px rgba(0,0,0,0.4)); }
+  50%      { transform: scale(1.12); filter: drop-shadow(0 0 8px rgba(255,23,68,0.8)); }
+}
+
+.traffic-car {
+  position: absolute;
+  font-size: 22px;
+  bottom: 8%;
+  display: none;
+  z-index: 7;
+}
+
+/* Confetti */
+.confetti {
+  position: absolute;
+  top: -10px;
+  width: 8px; height: 8px;
+  opacity: 0;
+}
+.confetti.firing { animation: confettiFall 2s ease-out forwards; }
+@keyframes confettiFall {
+  0%   { transform: translateY(0) rotate(0deg);   opacity: 1; }
+  100% { transform: translateY(330px) rotate(720deg); opacity: 0; }
+}
+
+/* ---------- AI DASHBOARD ---------- */
+.dashboard {
+  background: var(--panel-bg);
+  border-radius: 14px;
+  padding: 12px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.dash-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--border);
+}
+.dash-header h2 {
+  font-size: 14px;
+  color: var(--accent-dark);
+  flex: 1;
+}
+.dash-pulse {
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  background: var(--success);
+  animation: pulse 1.5s infinite;
+}
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(76,175,80,0.7); }
+  50%      { box-shadow: 0 0 0 6px rgba(76,175,80,0); }
+}
+
+.dash-section {
+  background: #f5f7fa;
+  border-radius: 8px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--accent);
+}
+.dash-section h3 {
+  font-size: 11px;
+  color: var(--accent-dark);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 5px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* ============================================================ */
+/* FIX #4: Sensor cards with BRIGHT, color-coded active state    */
+/* Each sensor has its own signature color + glow + pulse        */
+/* ============================================================ */
+.sensors {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.sensor {
+  background: #fff;
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 4px;
+  text-align: center;
+  font-size: 10px;
+  transition: all 0.3s;
+  position: relative;
+  overflow: hidden;
+}
+.sensor .s-icon {
+  font-size: 22px;
+  display: block;
+  margin-bottom: 3px;
+  opacity: 0.35;
+  filter: grayscale(0.7);
+  transition: all 0.3s;
+}
+.sensor .s-name {
+  font-weight: bold;
+  color: var(--muted);
+  transition: color 0.3s;
+}
+.sensor .s-status {
+  font-size: 8px;
+  color: var(--muted);
+  margin-top: 3px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  transition: color 0.3s;
+}
+.sensor .s-led {
+  position: absolute;
+  top: 5px; right: 5px;
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: #ddd;
+  transition: all 0.3s;
+}
+
+/* Camera = blue */
+.sensor#sensorCam.active {
+  background: linear-gradient(135deg, #E3F2FD 0%, #BBDEFB 100%);
+  border-color: var(--cam-color);
+  box-shadow: 0 0 0 3px rgba(33,150,243,0.25), 0 0 18px rgba(33,150,243,0.45);
+  animation: sensorActivePulseCam 1.2s ease-in-out infinite;
+}
+.sensor#sensorCam.active .s-icon {
+  opacity: 1; filter: none;
+  animation: sensorIconBounce 0.8s ease-in-out infinite alternate;
+  text-shadow: 0 0 10px rgba(33,150,243,0.8);
+}
+.sensor#sensorCam.active .s-name { color: var(--cam-color); }
+.sensor#sensorCam.active .s-status { color: var(--cam-color); font-weight: bold; }
+.sensor#sensorCam.active .s-led {
+  background: var(--cam-color);
+  box-shadow: 0 0 8px var(--cam-color);
+  animation: ledBlink 0.6s infinite;
+}
+@keyframes sensorActivePulseCam {
+  0%, 100% { box-shadow: 0 0 0 3px rgba(33,150,243,0.25), 0 0 14px rgba(33,150,243,0.4); }
+  50%      { box-shadow: 0 0 0 5px rgba(33,150,243,0.15), 0 0 22px rgba(33,150,243,0.7); }
+}
+
+/* LiDAR = green */
+.sensor#sensorLidar.active {
+  background: linear-gradient(135deg, #E8F5E9 0%, #A5D6A7 100%);
+  border-color: var(--lidar-color);
+  box-shadow: 0 0 0 3px rgba(0,200,83,0.25), 0 0 18px rgba(0,200,83,0.45);
+  animation: sensorActivePulseLidar 1.2s ease-in-out infinite;
+}
+.sensor#sensorLidar.active .s-icon {
+  opacity: 1; filter: none;
+  animation: sensorIconBounce 0.8s ease-in-out infinite alternate;
+  text-shadow: 0 0 10px rgba(0,200,83,0.8);
+}
+.sensor#sensorLidar.active .s-name { color: var(--lidar-color); }
+.sensor#sensorLidar.active .s-status { color: var(--lidar-color); font-weight: bold; }
+.sensor#sensorLidar.active .s-led {
+  background: var(--lidar-color);
+  box-shadow: 0 0 8px var(--lidar-color);
+  animation: ledBlink 0.6s infinite;
+}
+@keyframes sensorActivePulseLidar {
+  0%, 100% { box-shadow: 0 0 0 3px rgba(0,200,83,0.25), 0 0 14px rgba(0,200,83,0.4); }
+  50%      { box-shadow: 0 0 0 5px rgba(0,200,83,0.15), 0 0 22px rgba(0,200,83,0.7); }
+}
+
+/* Radar = orange */
+.sensor#sensorRadar.active {
+  background: linear-gradient(135deg, #FFF3E0 0%, #FFCC80 100%);
+  border-color: var(--radar-color);
+  box-shadow: 0 0 0 3px rgba(255,109,0,0.25), 0 0 18px rgba(255,109,0,0.45);
+  animation: sensorActivePulseRadar 1.2s ease-in-out infinite;
+}
+.sensor#sensorRadar.active .s-icon {
+  opacity: 1; filter: none;
+  animation: sensorIconBounce 0.8s ease-in-out infinite alternate;
+  text-shadow: 0 0 10px rgba(255,109,0,0.8);
+}
+.sensor#sensorRadar.active .s-name { color: var(--radar-color); }
+.sensor#sensorRadar.active .s-status { color: var(--radar-color); font-weight: bold; }
+.sensor#sensorRadar.active .s-led {
+  background: var(--radar-color);
+  box-shadow: 0 0 8px var(--radar-color);
+  animation: ledBlink 0.6s infinite;
+}
+@keyframes sensorActivePulseRadar {
+  0%, 100% { box-shadow: 0 0 0 3px rgba(255,109,0,0.25), 0 0 14px rgba(255,109,0,0.4); }
+  50%      { box-shadow: 0 0 0 5px rgba(255,109,0,0.15), 0 0 22px rgba(255,109,0,0.7); }
+}
+
+@keyframes sensorIconBounce {
+  from { transform: scale(1); }
+  to   { transform: scale(1.18); }
+}
+@keyframes ledBlink {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.4; }
+}
+
+/* Thinking console */
+.console {
+  background: #0d1b2a;
+  color: #7dffbe;
+  font-family: 'Courier New', monospace;
+  font-size: 11px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  min-height: 60px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.console .prompt { color: #ffc107; }
+.console .caret { display: inline-block; width: 7px; height: 12px; background: #7dffbe; animation: blink 0.8s infinite; vertical-align: middle; margin-left: 2px; }
+@keyframes blink { 50% { opacity: 0; } }
+
+/* Logic rule */
+.rule-box {
+  background: #fff3e0;
+  border: 1.5px dashed var(--primary);
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-family: 'Courier New', monospace;
+  color: var(--dark);
+  line-height: 1.4;
+}
+.rule-box code { color: var(--primary-dark); font-weight: bold; }
+
+/* Decision log */
+.log {
+  max-height: 150px;
+  overflow-y: auto;
+  font-size: 10px;
+  padding-right: 2px;
+}
+.log-entry {
+  padding: 5px 7px;
+  border-left: 3px solid var(--border);
+  margin-bottom: 4px;
+  background: #fff;
+  border-radius: 3px;
+  line-height: 1.35;
+  transition: background 0.3s;
+}
+.log-entry.new {
+  animation: logFlash 1.2s ease-out;
+}
+@keyframes logFlash {
+  0%   { background: #fff59d; transform: translateX(-8px); opacity: 0; }
+  15%  { opacity: 1; transform: translateX(0); }
+  60%  { background: #fff59d; }
+  100% { background: #fff; }
+}
+.log-entry.info    { border-left-color: var(--accent); }
+.log-entry.success { border-left-color: var(--success); background: #e8f5e9; }
+.log-entry.success.new { animation-name: logFlashGreen; }
+.log-entry.warn    { border-left-color: var(--warn);    background: #fff8e1; }
+.log-entry.warn.new    { animation-name: logFlashAmber; }
+.log-entry.rule    { border-left-color: var(--primary); background: #fff3e0; }
+.log-entry.rule.new    { animation-name: logFlashOrange; }
+@keyframes logFlashGreen  { 0%{background:#a5d6a7;transform:translateX(-8px);opacity:0;} 15%{opacity:1;transform:translateX(0);} 100%{background:#e8f5e9;} }
+@keyframes logFlashAmber  { 0%{background:#ffe082;transform:translateX(-8px);opacity:0;} 15%{opacity:1;transform:translateX(0);} 100%{background:#fff8e1;} }
+@keyframes logFlashOrange { 0%{background:#ffcc80;transform:translateX(-8px);opacity:0;} 15%{opacity:1;transform:translateX(0);} 100%{background:#fff3e0;} }
+.log-entry .t { color: var(--muted); font-size: 9px; margin-right: 4px; font-weight: bold; }
+.log-counter {
+  float: right;
+  background: var(--accent);
+  color: #fff;
+  font-size: 9px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  font-weight: bold;
+}
+
+/* ---------- EXPLAIN PANEL ---------- */
+.explain {
+  max-width: 1100px;
+  margin: 12px auto 0;
+  background: var(--panel-bg);
+  border-radius: 14px;
+  padding: 12px 14px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px;
+  align-items: start;
+}
+.explain-icon {
+  font-size: 34px;
+  background: linear-gradient(135deg, var(--primary), var(--warn));
+  width: 56px; height: 56px;
+  border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 3px 8px rgba(255,87,51,0.3);
+}
+.explain-body h2 {
+  font-size: 15px;
+  color: var(--primary-dark);
+  margin-bottom: 4px;
+}
+.explain-body .def {
+  font-size: 12px;
+  color: var(--dark);
+  line-height: 1.5;
+  margin-bottom: 6px;
+}
+.explain-body .def b { color: var(--primary-dark); }
+.explain-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+.tag {
+  font-size: 10px;
+  background: #e3f2fd;
+  color: var(--accent-dark);
+  padding: 3px 8px;
+  border-radius: 10px;
+  font-weight: 600;
+}
+.tag.analogy { background: #fff3e0; color: var(--primary-dark); }
+.tag.real    { background: #e8f5e9; color: #2e7d32; }
+
+/* ---------- CONTROLS ---------- */
+.controls-wrap {
+  max-width: 1100px;
+  margin: 12px auto 0;
+  background: var(--panel-bg);
+  border-radius: 14px;
+  padding: 12px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+}
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.btn {
+  padding: 10px 14px;
+  background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: bold;
+  position: relative;
+  transition: all 0.2s;
+  box-shadow: 0 3px 6px rgba(0,0,0,0.2);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 10px rgba(0,0,0,0.25);
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  background: linear-gradient(135deg, #9e9e9e, #757575);
+}
+.btn.done::after {
+  content: '✓';
+  position: absolute;
+  top: -6px; right: -6px;
+  background: var(--success);
+  color: #fff;
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #fff;
+}
+.btn .info {
+  width: 18px; height: 18px;
+  background: rgba(255,255,255,0.3);
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  cursor: help;
+}
+.btn .info:hover { background: rgba(255,255,255,0.5); }
+
+@keyframes btnPulse {
+  0%, 100% { box-shadow: 0 3px 6px rgba(0,0,0,0.2), 0 0 0 0 rgba(255,193,7,0.7); }
+  50%      { box-shadow: 0 3px 6px rgba(0,0,0,0.2), 0 0 0 10px rgba(255,193,7,0); }
+}
+.btn.pulse {
+  animation: btnPulse 1.4s infinite;
+  background: linear-gradient(135deg, #ffb300, #f57c00);
+}
+
+/* Next-concept hint toast */
+.next-hint {
+  position: fixed;
+  top: 70px; right: 12px;
+  background: #fff;
+  border: 2px solid var(--warn);
+  border-radius: 10px;
+  padding: 10px 14px 10px 12px;
+  font-size: 11px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+  max-width: 230px;
+  z-index: 800;
+  display: none;
+  line-height: 1.4;
+}
+.next-hint.show {
+  display: block;
+  animation: slideInRight 0.4s;
+}
+.next-hint b { color: var(--primary-dark); }
+.next-hint .close-hint {
+  position: absolute; top: 2px; right: 5px;
+  background: none; border: none;
+  font-size: 16px; cursor: pointer; color: var(--muted);
+  line-height: 1;
+}
+@keyframes slideInRight {
+  from { opacity: 0; transform: translateX(30px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+/* Decision prompt */
+.decision-prompt {
+  position: fixed;
+  bottom: 20px; left: 50%;
+  transform: translateX(-50%);
+  background: #fff;
+  padding: 14px 18px;
+  border-radius: 12px;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.3);
+  max-width: 420px;
+  width: calc(100% - 30px);
+  z-index: 500;
+  border: 3px solid var(--warn);
+  display: none;
+  animation: slideUp 0.3s;
+}
+@keyframes slideUp {
+  from { opacity: 0; transform: translate(-50%,20px); }
+  to   { opacity: 1; transform: translate(-50%,0); }
+}
+.decision-prompt h3 {
+  color: var(--primary-dark);
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+.decision-prompt p {
+  font-size: 12px;
+  margin-bottom: 10px;
+  color: var(--dark);
+  line-height: 1.4;
+}
+.decision-options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.decision-options button {
+  padding: 9px 12px;
+  border: 2px solid var(--border);
+  background: #fff;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 11px;
+  text-align: left;
+  font-weight: 600;
+  transition: all 0.2s;
+  color: var(--dark);
+}
+.decision-options button:hover {
+  border-color: var(--primary);
+  background: #fff3e0;
+  transform: translateX(3px);
+}
+.decision-feedback {
+  margin-top: 8px;
+  padding: 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  display: none;
+  line-height: 1.4;
+}
+.decision-feedback.correct { background: #e8f5e9; color: #1b5e20; border: 1px solid #4CAF50; }
+.decision-feedback.wrong   { background: #ffebee; color: #b71c1c; border: 1px solid #f44336; }
+
+/* ---------- MODAL ---------- */
+.modal-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.65);
+  z-index: 1000;
+  animation: fadeIn 0.3s;
+}
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+.modal-backdrop.show { display: flex; align-items: center; justify-content: center; }
+.modal {
+  background: #fff;
+  max-width: 520px;
+  width: calc(100% - 30px);
+  max-height: 85vh;
+  overflow-y: auto;
+  border-radius: 14px;
+  padding: 18px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+  animation: slideIn 0.3s;
+}
+@keyframes slideIn {
+  from { transform: translateY(-30px); opacity: 0; }
+  to   { transform: translateY(0);     opacity: 1; }
+}
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+  border-bottom: 2px solid var(--primary);
+}
+.modal-head h2 { font-size: 16px; color: var(--primary-dark); }
+.modal-close {
+  background: none;
+  border: none;
+  font-size: 24px;
+  cursor: pointer;
+  color: var(--muted);
+  line-height: 1;
+}
+.modal-close:hover { color: var(--danger); }
+.modal-body { font-size: 13px; line-height: 1.6; color: var(--dark); }
+.modal-body h3 {
+  color: var(--primary-dark);
+  font-size: 13px;
+  margin: 10px 0 5px;
+}
+.modal-body ul { margin-left: 18px; margin-top: 4px; }
+.modal-body li { margin-bottom: 4px; }
+.modal-body .callout {
+  background: #fff3e0;
+  border-left: 4px solid var(--primary);
+  padding: 8px 10px;
+  margin: 8px 0;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+/* Voice controls */
+.voice-controls {
+  position: fixed;
+  top: 12px; right: 12px;
+  z-index: 999;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-end;
+}
+.voice-btn {
+  background: linear-gradient(135deg, var(--success), #388e3c);
+  color: #fff;
+  border: none;
+  border-radius: 50%;
+  width: 44px; height: 44px;
+  font-size: 20px;
+  cursor: pointer;
+  box-shadow: 0 3px 8px rgba(0,0,0,0.3);
+  transition: transform 0.2s;
+}
+.voice-btn:hover { transform: scale(1.1); }
+.voice-btn.muted { background: linear-gradient(135deg, var(--danger), #c62828); }
+.voice-btn.speaking { animation: pulse 1s infinite; }
+
+/* Voice indicator badge */
+.voice-badge {
+  position: fixed;
+  top: 60px; right: 12px;
+  background: rgba(255,255,255,0.95);
+  font-size: 9px;
+  padding: 2px 7px;
+  border-radius: 8px;
+  border: 1px solid var(--success);
+  color: var(--success);
+  font-weight: bold;
+  z-index: 999;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Responsive */
+@media (max-width: 500px) {
+  body { font-size: 12px; padding: 8px; }
+  .header h1 { font-size: 15px; }
+  .scene { height: 260px; }
+  .journey-label { font-size: 9px; }
+  .journey-dot { width: 28px; height: 28px; font-size: 13px; }
+  .journey-track::before, .journey-track::after { top: 14px; }
+  .btn { padding: 8px 10px; font-size: 11px; }
+  .explain { grid-template-columns: 1fr; text-align: center; }
+  .explain-icon { margin: 0 auto; }
+}
+@media (max-width: 300px) {
+  .journey-label { display: none; }
+  .sensors { grid-template-columns: repeat(3, 1fr); font-size: 8px; }
+}
+</style>
+</head>
+<body>
+
+<div class="voice-controls">
+  <button class="voice-btn" id="voiceBtn" onclick="toggleVoice()" title="Toggle Narration">🔊</button>
+</div>
+<div class="voice-badge" id="voiceBadge">🔊 Narration ON</div>
+
+<div class="next-hint" id="nextHint">
+  <button class="close-hint" onclick="document.getElementById('nextHint').classList.remove('show')">&times;</button>
+  <span id="nextHintText"></span>
+</div>
+
+<div class="header">
+  <h1>🚗 PizzAI Express — AI Concepts in Action 🍕</h1>
+  <div class="header-info" onclick="openModal('about')" title="About this simulation">i</div>
+</div>
+
+<!-- JOURNEY PROGRESS -->
+<div class="journey">
+  <div class="journey-track" id="journeyTrack">
+    <div class="journey-node" data-step="1"><div class="journey-dot">🍕</div><div class="journey-label">Pickup</div></div>
+    <div class="journey-node" data-step="2"><div class="journey-dot">🧠</div><div class="journey-label">Intelligence</div></div>
+    <div class="journey-node" data-step="3"><div class="journey-dot">🤖</div><div class="journey-label">AI System</div></div>
+    <div class="journey-node" data-step="4"><div class="journey-dot">🕹️</div><div class="journey-label">Agent</div></div>
+    <div class="journey-node" data-step="5"><div class="journey-dot">📊</div><div class="journey-label">Rational</div></div>
+    <div class="journey-node" data-step="6"><div class="journey-dot">📏</div><div class="journey-label">Logic</div></div>
+    <div class="journey-node" data-step="7"><div class="journey-dot">🏡</div><div class="journey-label">Delivered</div></div>
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- SCENE -->
+  <div class="scene-wrap">
+    <div class="scene" id="scene">
+      <div class="sun"></div>
+      <div class="cloud cloud-1"></div>
+      <div class="cloud cloud-2"></div>
+
+      <div class="skyline">
+        <div class="building b1"></div>
+        <div class="building b2"></div>
+        <div class="building b3"></div>
+        <div class="building b4"></div>
+        <div class="building b5"></div>
+      </div>
+
+      <div class="sidewalk"></div>
+
+      <div class="lamp lamp-1"></div>
+      <div class="lamp lamp-2"></div>
+
+      <!-- Pizza Shop and Home — hidden by default, shown only when needed -->
+      <div class="landmark restaurant" id="restaurant" style="display:none;">
+        <span class="icon">🏪</span>
+        <span class="label">🍕 Shop</span>
+      </div>
+      <div class="landmark home" id="home" style="display:none;">
+        <span class="icon">🏡</span>
+        <span class="label">Home</span>
+      </div>
+
+      <div class="road">
+        <div class="lane lane-top"></div>
+        <div class="lane lane-mid-up"></div>
+        <div class="lane lane-middle"></div>
+        <div class="lane lane-bottom"></div>
+      </div>
+
+      <!-- Speed streaks layer for the moving-road effect -->
+      <div class="speed-streaks" id="speedStreaks"></div>
+
+      <div class="traffic-light" id="trafficLight">
+        <div class="tl-light" id="tlRed"></div>
+        <div class="tl-light" id="tlAmber"></div>
+        <div class="tl-light" id="tlGreen"></div>
+      </div>
+
+      <div class="obstacle" id="obstacle">🚧</div>
+      <div class="zebra" id="zebra"></div>
+      <div class="pedestrian" id="pedestrian">🚶</div>
+
+      <!-- ============ AUTONOMOUS PIZZA DELIVERY POD ============ -->
+      <div class="car frozen" id="car">
+        <div class="bubble" id="bubble">Thinking...</div>
+        <!-- Illuminated rooftop pizza sign — the universal pizza delivery signifier -->
+        <div class="pizza-sign">PIZZA</div>
+        <div class="car-roof-sensor"></div>
+        <div class="radar" id="radar"></div>
+        <div class="car-body"></div>
+        <div class="pizza-emblem">🍕</div>
+        <div class="car-headlight"></div>
+        <div class="car-taillight"></div>
+        <div class="car-handle"></div>
+        <div class="exhaust"></div>
+        <div class="wheel wheel-front"></div>
+        <div class="wheel wheel-back"></div>
+      </div>
+
+      <div class="scan-overlay" id="scanOverlay"></div>
+    </div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div class="dashboard">
+    <div class="dash-header">
+      <div class="dash-pulse"></div>
+      <h2>🤖 RoboCar AI Dashboard</h2>
+    </div>
+
+    <div class="dash-section">
+      <h3>🛰️ Sensors</h3>
+      <div class="sensors">
+        <div class="sensor" id="sensorCam">
+          <span class="s-led"></span>
+          <span class="s-icon">📷</span>
+          <span class="s-name">Camera</span>
+          <div class="s-status">OFF</div>
+        </div>
+        <div class="sensor" id="sensorLidar">
+          <span class="s-led"></span>
+          <span class="s-icon">📡</span>
+          <span class="s-name">LiDAR</span>
+          <div class="s-status">OFF</div>
+        </div>
+        <div class="sensor" id="sensorRadar">
+          <span class="s-led"></span>
+          <span class="s-icon">🎯</span>
+          <span class="s-name">Radar</span>
+          <div class="s-status">OFF</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="dash-section">
+      <h3>💭 AI Thinking</h3>
+      <div class="console" id="console"><span class="prompt">&gt;</span> Awaiting mission...<span class="caret"></span></div>
+    </div>
+
+    <div class="dash-section" id="ruleSection" style="display:none;">
+      <h3>📏 Active Logic Rule</h3>
+      <div class="rule-box" id="ruleBox">—</div>
+    </div>
+
+    <div class="dash-section">
+      <h3>📋 Decision Log <span class="log-counter" id="logCount">1</span></h3>
+      <div class="log" id="log">
+        <div class="log-entry info"><span class="t">[00:00]</span>System booted. Mission: Deliver pizza safely.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- EXPLAIN PANEL -->
+<div class="explain">
+  <div class="explain-icon" id="explainIcon">🚗</div>
+  <div class="explain-body">
+    <h2 id="explainTitle">Welcome, Future AI Engineer!</h2>
+    <div class="def" id="explainDef">👋 RoboCar is parked outside the <b>Pizza Shop</b> and is waiting for your command. Your mission: <b>tap "Start Delivery" below</b> to send RoboCar on its way — and watch how <b>5 core AI concepts</b> come alive step by step as it drives to the customer's home.</div>
+    <div class="explain-tags" id="explainTags">
+      <span class="tag">5 Concepts</span>
+      <span class="tag analogy">Story-based learning</span>
+      <span class="tag real">Like Waymo / Tesla</span>
+    </div>
+  </div>
+</div>
+
+<!-- CONTROLS -->
+<div class="controls-wrap">
+  <div class="controls" id="controls">
+    <button class="btn" id="btn1" onclick="step1()">🍕 Start Delivery <span class="info" onclick="event.stopPropagation(); openModal('pickup')">i</span></button>
+    <button class="btn" id="btn2" onclick="step2()" style="display:none;">🧠 Intelligence <span class="info" onclick="event.stopPropagation(); openModal('intelligence')">i</span></button>
+    <button class="btn" id="btn3" onclick="step3()" style="display:none;">🤖 AI System <span class="info" onclick="event.stopPropagation(); openModal('ai')">i</span></button>
+    <button class="btn" id="btn4" onclick="step4()" style="display:none;">🕹️ Agent Action <span class="info" onclick="event.stopPropagation(); openModal('agent')">i</span></button>
+    <button class="btn" id="btn5" onclick="step5()" style="display:none;">📊 Rationality <span class="info" onclick="event.stopPropagation(); openModal('rationality')">i</span></button>
+    <button class="btn" id="btn6" onclick="step6()" style="display:none;">📏 Logical Reasoning <span class="info" onclick="event.stopPropagation(); openModal('reasoning')">i</span></button>
+  </div>
+</div>
+
+<!-- Decision Prompt -->
+<div class="decision-prompt" id="decisionPrompt">
+  <h3 id="decisionTitle">Your Turn to Decide!</h3>
+  <p id="decisionQuestion"></p>
+  <div class="decision-options" id="decisionOptions"></div>
+  <div class="decision-feedback" id="decisionFeedback"></div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-backdrop" id="modalBackdrop" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="modalTitle">Info</h2>
+      <button class="modal-close" onclick="closeModal()">&times;</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<script>
+/* ================== DATA ================== */
+const concepts = {
+  pickup: {
+    title: '🍕 Mission Started!',
+    icon: '🍕',
+    def: 'RoboCar has <b>picked up the pizza</b> and is on the shop-side lane, about to begin. Every AI system needs a clear <b>goal</b> — and RoboCar\'s goal is simple: <b>deliver this pizza safely to the home</b>.',
+    tags: [
+      { t: 'Goal = safe delivery', cls: '' },
+      { t: 'Like: A food delivery rider', cls: 'analogy' },
+      { t: 'Real: Swiggy, Amazon drones', cls: 'real' }
+    ]
+  },
+  intelligence: {
+    title: '🧠 Intelligence = See + Understand + Adapt',
+    icon: '🧠',
+    def: '<b>Intelligence</b> means doing 3 simple things: <b>1) See</b> the world using sensors (like eyes), <b>2) Understand</b> what you see, and <b>3) Adapt</b> your plan if needed. Right now RoboCar\'s camera, LiDAR, and radar are <b>seeing</b> the road, its brain is <b>understanding</b> that the road is clear, and it is <b>adapting</b> by deciding to merge into the driving lane.',
+    tags: [
+      { t: '1. See', cls: '' },
+      { t: '2. Understand', cls: '' },
+      { t: '3. Adapt', cls: '' },
+      { t: 'Like: Your eyes + brain when walking', cls: 'analogy' },
+      { t: 'Real: Tesla Autopilot cameras', cls: 'real' }
+    ]
+  },
+  ai: {
+    title: '🤖 Artificial Intelligence',
+    icon: '🤖',
+    def: '<b>AI</b> is when a <b>machine</b> does jobs that normally need a human brain — like recognising a traffic light, understanding speech, or predicting traffic. RoboCar\'s AI was <b>trained on millions of road images</b>, so it can spot a red light instantly and decide when it is safe to go.',
+    tags: [
+      { t: 'Machine Learning', cls: '' },
+      { t: 'Computer Vision', cls: '' },
+      { t: 'Like: A driver who learned from years of driving', cls: 'analogy' },
+      { t: 'Real: Waymo, Google Maps', cls: 'real' }
+    ]
+  },
+  agent: {
+    title: '🕹️ Autonomous Agent (Sense → Think → Act)',
+    icon: '🕹️',
+    def: 'An <b>agent</b> is an AI that works <b>on its own</b>, without needing a human to tell it what to do. It repeats a <b>Sense → Think → Act</b> loop: <b>Sense</b> the environment, <b>Think</b> about the best next move, <b>Act</b> on it. RoboCar is a <b>goal-based agent</b> — its only goal is the delivery, and it keeps this loop running until the pizza reaches the home.',
+    tags: [
+      { t: 'Sense → Think → Act', cls: '' },
+      { t: 'Autonomy = no human needed', cls: '' },
+      { t: 'Like: A Roomba cleaning your room alone', cls: 'analogy' },
+      { t: 'Real: Delivery drones, self-driving cars', cls: 'real' }
+    ]
+  },
+  rationality: {
+    title: '📊 Rational Behavior = Best Possible Choice',
+    icon: '📊',
+    def: 'A <b>rational agent</b> never acts randomly. It looks at <b>all options</b>, estimates the <b>outcome</b> of each, and picks the one that gives the <b>best overall result</b>. Facing an obstacle, RoboCar compares: <i>Stop</i> (safe but slow) vs <i>Change lane</i> (safe AND on-time) vs <i>Crash through</i> (bad!). The lane-change wins on both safety and delivery time.',
+    tags: [
+      { t: 'Compare options', cls: '' },
+      { t: 'Pick best outcome', cls: '' },
+      { t: 'Like: Choosing the shorter queue at a shop', cls: 'analogy' },
+      { t: 'Real: Google Maps picks fastest route', cls: 'real' }
+    ]
+  },
+  reasoning: {
+    title: '📏 Logical Reasoning = IF-THEN Rules',
+    icon: '📏',
+    def: '<b>Logical reasoning</b> uses strict <b>IF-THEN rules</b> to make guaranteed-correct decisions. Unlike AI (which <i>guesses</i> based on training), logic <b>guarantees</b> the outcome every single time. RoboCar\'s safety rule is: <code>IF pedestrian is in my path, THEN stop the car.</code> When the rule\'s condition is true, the action fires — no exceptions, no guessing.',
+    tags: [
+      { t: 'Deductive', cls: '' },
+      { t: 'Guaranteed outcome', cls: '' },
+      { t: 'Like: Traffic law — red means stop', cls: 'analogy' },
+      { t: 'Real: Medical expert systems', cls: 'real' }
+    ]
+  }
+};
+
+const modalData = {
+  about: {
+    title: 'About PizzAI Express',
+    body: `<p>This simulation teaches <b>5 foundational AI concepts</b> using the story of an autonomous pizza-delivery car.</p>
+      <h3>How to use it</h3>
+      <ul>
+        <li>Click each button <b>in order</b> — they unlock progressively</li>
+        <li>Watch the <b>AI Dashboard</b> on the right to see what RoboCar sees, thinks, and decides</li>
+        <li>When you see a <b>"Your Turn"</b> prompt, pick what you think RoboCar should do</li>
+        <li>Tap the small <b>ⓘ</b> on any button for a deep-dive on that concept</li>
+      </ul>
+      <div class="callout">💡 <b>Learning goal:</b> By the end, you'll be able to explain <b>Intelligence, AI, Agent, Rationality, and Logical Reasoning</b> — and tell them apart.</div>
+    `
+  },
+  pickup: { title: '🍕 Starting the Delivery', body: `<h3>What happens</h3><p>RoboCar loads the pizza and begins the mission. Sensors activate. Goal is set: <b>deliver pizza to the home safely</b>.</p><h3>Why it matters</h3><p>Every AI system begins with a <b>well-defined goal</b> (called the <i>performance measure</i>). Without a goal, an agent cannot be "rational" or "successful."</p><h3>Real-world analogues</h3><ul><li>Uber Eats / DoorDash dispatch</li><li>Amazon Prime Air delivery drones</li><li>Warehouse fulfilment robots (Kiva)</li></ul>` },
+  intelligence: { title: '🧠 Intelligence', body: `<h3>Definition</h3><p><b>Intelligence</b> is the ability to acquire knowledge, understand it, reason with it, and adapt to new situations.</p><h3>Key pillars</h3><ul><li><b>Perception</b> — taking in data (cameras, LiDAR, radar)</li><li><b>Learning</b> — finding patterns in that data</li><li><b>Adaptation</b> — changing behaviour when the world changes</li></ul><div class="callout">💡 In this sim: RoboCar's "intelligence" is visible when it <b>scans</b> the road before moving. It isn't blindly driving — it's <b>informed driving</b>.</div><h3>Real examples</h3><ul><li>Tesla Autopilot reading the road</li><li>Smart thermostats learning your schedule</li><li>Chess engines evaluating positions</li></ul>` },
+  ai: { title: '🤖 Artificial Intelligence (AI)', body: `<h3>Definition</h3><p><b>AI</b> is the engineering of machines that can perform tasks normally requiring human intelligence — perception, decision-making, language, learning.</p><h3>Building blocks</h3><ul><li><b>Machine Learning</b> — learning from data</li><li><b>Computer Vision</b> — understanding images/video</li><li><b>Natural Language Processing</b> — understanding text/speech</li><li><b>Planning & Reasoning</b> — choosing actions</li></ul><div class="callout">💡 Intelligence is the <b>concept</b>; AI is the <b>implementation</b>. Not every intelligent behaviour requires AI (a calculator is smart but not AI).</div><h3>Real AI systems</h3><ul><li>Waymo self-driving platform</li><li>ChatGPT, Claude, Gemini</li><li>Netflix recommendations</li><li>Medical imaging diagnosis (Aidoc)</li></ul>` },
+  agent: { title: '🕹️ Autonomous Agent', body: `<h3>Definition</h3><p>An <b>agent</b> is any entity that <b>perceives</b> its environment through sensors and <b>acts</b> upon it through actuators to achieve goals.</p><h3>The Sense-Think-Act loop</h3><ul><li><b>Sense</b> — read sensors</li><li><b>Think</b> — decide what to do</li><li><b>Act</b> — move wheels, send signals, etc.</li></ul><h3>Types of agents</h3><ul><li><b>Simple reflex</b> — reacts to current input only</li><li><b>Model-based</b> — keeps an internal world model</li><li><b>Goal-based</b> — plans to reach a goal <em>(RoboCar is here)</em></li><li><b>Utility-based</b> — maximises a happiness score</li><li><b>Learning</b> — improves over time</li></ul><div class="callout">💡 Autonomy = <b>operating without a human in the loop</b>. A remote-controlled car is not an agent; a self-driving car is.</div>` },
+  rationality: { title: '📊 Rational Behavior', body: `<h3>Definition</h3><p>A <b>rational agent</b> acts to <b>maximise its expected performance measure</b>, given the evidence available.</p><h3>Rational ≠ Perfect</h3><p>Rationality is about making the <b>best choice with the information you have</b> — not having perfect knowledge. Even a rational agent can fail if the world is unpredictable.</p><h3>The decision loop</h3><ul><li><b>Assess</b> the state of the world</li><li><b>Enumerate</b> possible actions</li><li><b>Evaluate</b> expected outcome of each</li><li><b>Select</b> the best one</li></ul><div class="callout">💡 In this sim: Faced with an obstacle, RoboCar considers <b>stop</b> (safe but delayed) vs <b>change lane</b> (safe and on-time). Lane-change wins on utility.</div><h3>Real examples</h3><ul><li>Google Maps picking fastest route</li><li>High-frequency trading bots</li><li>Chess engines (minimax + eval function)</li></ul>` },
+  reasoning: { title: '📏 Logical Reasoning', body: `<h3>Definition</h3><p>Applying <b>formal rules of logic</b> to derive conclusions from known facts.</p><h3>Three flavours</h3><ul><li><b>Deductive</b> — general → specific. <i>All humans are mortal. Socrates is human. ∴ Socrates is mortal.</i></li><li><b>Inductive</b> — specific → general. <i>The sun rose every day this week. ∴ It will likely rise tomorrow.</i></li><li><b>Abductive</b> — best explanation. <i>The ground is wet. ∴ It probably rained.</i></li></ul><div class="callout">💡 In this sim: RoboCar uses the deductive rule <code>IF pedestrian_in_path THEN stop</code>. This is a <b>symbolic</b> AI approach — different from learning-based AI.</div><h3>Real applications</h3><ul><li>Medical expert systems (MYCIN)</li><li>Fraud detection rule engines</li><li>Legal reasoning AI</li><li>Theorem provers (Coq, Lean)</li></ul>` }
+};
+
+/* ================== STATE ================== */
+let currentStep = 0;
+const car     = document.getElementById('car');
+const bubble  = document.getElementById('bubble');
+const radar   = document.getElementById('radar');
+const scanOv  = document.getElementById('scanOverlay');
+const tlRed   = document.getElementById('tlRed');
+const tlAmber = document.getElementById('tlAmber');
+const tlGreen = document.getElementById('tlGreen');
+const trafficLight = document.getElementById('trafficLight');
+const obstacle = document.getElementById('obstacle');
+const pedestrian = document.getElementById('pedestrian');
+const consoleEl = document.getElementById('console');
+const logEl = document.getElementById('log');
+const ruleBox = document.getElementById('ruleBox');
+const ruleSection = document.getElementById('ruleSection');
+const homeEl = document.getElementById('home');
+const restaurantEl = document.getElementById('restaurant');
+const journeyTrack = document.getElementById('journeyTrack');
+
+let trafficCars = [];
+
+/* ================== JOURNEY / UI UPDATES ================== */
+function setProgress(step) {
+  currentStep = step;
+  const pct = ((step - 1) / 6) * 100;
+  journeyTrack.style.setProperty('--progress', pct + '%');
+  document.querySelectorAll('.journey-node').forEach(n => {
+    const s = parseInt(n.dataset.step);
+    n.classList.remove('active','done');
+    if (s < step) n.classList.add('done');
+    else if (s === step) n.classList.add('active');
+  });
+}
+
+function updateExplain(key) {
+  const c = concepts[key];
+  if (!c) return;
+  document.getElementById('explainIcon').textContent = c.icon;
+  document.getElementById('explainTitle').textContent = c.title;
+  document.getElementById('explainDef').innerHTML = c.def;
+  const tagsEl = document.getElementById('explainTags');
+  tagsEl.innerHTML = '';
+  c.tags.forEach(tag => {
+    const el = document.createElement('span');
+    el.className = 'tag ' + tag.cls;
+    el.textContent = tag.t;
+    tagsEl.appendChild(el);
+  });
+}
+
+/* ================== CONSOLE & LOG ================== */
+function typeConsole(text, cb) {
+  const prompt = '<span class="prompt">&gt;</span> ';
+  consoleEl.innerHTML = prompt + '<span class="caret"></span>';
+  let i = 0;
+  const clean = text.replace(/<[^>]*>/g, '');
+  const speed = 25;
+  const iv = setInterval(() => {
+    i++;
+    consoleEl.innerHTML = prompt + clean.substring(0, i) + '<span class="caret"></span>';
+    if (i >= clean.length) {
+      clearInterval(iv);
+      if (cb) cb();
+    }
+  }, speed);
+}
+
+function addLog(text, type='info') {
+  const now = new Date();
+  const ts = `${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+  const el = document.createElement('div');
+  el.className = 'log-entry ' + type + ' new';
+  el.innerHTML = `<span class="t">[${ts}]</span>${text}`;
+  logEl.insertBefore(el, logEl.firstChild);
+  logEl.scrollTop = 0;
+  setTimeout(() => el.classList.remove('new'), 1200);
+  const counter = document.getElementById('logCount');
+  if (counter) counter.textContent = logEl.children.length;
+}
+
+/* ================== SENSORS ================== */
+function activateSensors(list) {
+  ['sensorCam','sensorLidar','sensorRadar'].forEach(id => {
+    const el = document.getElementById(id);
+    el.classList.remove('active');
+    el.querySelector('.s-status').textContent = 'OFF';
+  });
+  list.forEach(id => {
+    const el = document.getElementById(id);
+    el.classList.add('active');
+    el.querySelector('.s-status').textContent = '● ACTIVE';
+  });
+}
+function deactivateAllSensors() {
+  activateSensors([]);
+}
+
+/* ================== CAR MOVEMENT (FIX #5) ================== */
+/* The car has TWO motion states:
+   - Default: idle bob + wheels spinning slowly (always-in-motion feel)
+   - .moving: + faster wheels + exhaust puffing while traveling
+   - .frozen: COMPLETELY still (only used for red light, obstacle, pedestrian, final stop)
+
+   When the car is .moving, we ALSO add .driving on the scene element so
+   the road, lane markings, lampposts, clouds, etc. all flow past — selling
+   the illusion of forward movement.
+*/
+const sceneEl = document.getElementById('scene');
+
+/* The scene has TWO motion classes:
+   - .driving       — lanes & road flow at cruising speed (always on while
+                      the car is unfrozen, throughout the journey)
+   - .driving-fast  — faster, blurrier flow during the 2s burst when the
+                      car is actively transitioning to a new position
+*/
+function startMotion() {
+  car.classList.remove('frozen');
+  // Lanes start flowing as soon as the car starts driving
+  if (sceneEl) sceneEl.classList.add('driving');
+}
+function freezeMotion() {
+  car.classList.add('frozen');
+  car.classList.remove('moving');
+  // Stop EVERYTHING — car frozen = world stops
+  if (sceneEl) {
+    sceneEl.classList.remove('driving');
+    sceneEl.classList.remove('driving-fast');
+  }
+}
+function moveCar(leftPct, opts = {}) {
+  // Make sure the car is unfrozen and moving
+  car.classList.remove('frozen');
+  car.classList.add('moving');
+  // Lane flow stays ON throughout the journey
+  if (sceneEl) {
+    sceneEl.classList.add('driving');
+    sceneEl.classList.add('driving-fast');   // burst-speed flow
+  }
+
+  car.style.left = leftPct + '%';
+  if (opts.bottom) car.style.bottom = opts.bottom;
+  // After the 2s travel transition, drop the burst speed but KEEP
+  // the baseline lane flow going (car is still cruising)
+  setTimeout(() => {
+    car.classList.remove('moving');
+    if (sceneEl) sceneEl.classList.remove('driving-fast');
+    // .driving stays on — lanes keep flowing
+  }, 2000);
+}
+
+function showBubble(text, ms = 2500) {
+  bubble.textContent = text;
+  bubble.style.display = 'block';
+  setTimeout(() => bubble.style.display = 'none', ms);
+}
+
+/* ================== MODAL ================== */
+function openModal(key) {
+  const d = modalData[key];
+  if (!d) return;
+  document.getElementById('modalTitle').textContent = d.title;
+  document.getElementById('modalBody').innerHTML = d.body;
+  document.getElementById('modalBackdrop').classList.add('show');
+}
+function closeModal() {
+  document.getElementById('modalBackdrop').classList.remove('show');
+}
+
+/* ================== VOICE — AUTO-PICK NATURAL FEMALE ================== */
+/* Strategy:
+   - Auto-pick the highest-quality natural-sounding female voice on the
+     user's system. No UI for selection — just works.
+   - Priority order favours modern neural voices (Microsoft Aria/Jenny,
+     Google US English, Apple Samantha, etc.) which sound natural.
+   - If no female voice is found, falls back to browser default (always
+     audible — never sets an unsupported lang).
+*/
+let voiceEnabled = true;
+let chosenVoice = null;
+const synth = window.speechSynthesis;
+let currentUtter = null;
+
+/* Voice picker — finds a natural-sounding female voice. If none is
+   found, returns null and we let the browser default speak (which is
+   often female anyway on Mac/Android). NEVER returns a known-male voice. */
+function pickFemaleVoice() {
+  if (!synth) return null;
+  const voices = synth.getVoices();
+  if (!voices.length) return null;
+
+  const en = v => /^en/i.test(v.lang || '');
+  const knownMale = /\bMale\b|David|Mark|Alex|Daniel|Tom|Fred|Ravi|Rishi|Aarav|Hemant|George|Bruce|Albert|Junior|Ralph|Reed|Jorge|Diego|Carlos|Paulo|Yuri|Klaus|Hans|Stefan|Pablo|Ivan|Boris/i;
+
+  /* Tier 1: Premium "neural" / "natural" female voices (modern browsers) */
+  const premium = [
+    /Microsoft Aria/i,
+    /Microsoft Jenny/i,
+    /Microsoft Emma/i,
+    /Microsoft Sara/i,
+    /Microsoft Michelle/i,
+    /Microsoft Ana/i,
+    /Microsoft Zira/i,
+    /Microsoft Heera/i,
+    /Google US English\b(?!.*Male)/i,
+    /Google UK English Female/i,
+    /Google हिन्दी/i,           // Hindi female (Indian voice on Chrome Android)
+    /Samantha/i,
+    /Karen/i,
+    /Moira/i,
+    /Tessa/i,
+    /Fiona/i,
+    /Veena/i,
+    /Heera/i,
+    /Allison/i,
+    /Ava/i,
+    /Susan/i,
+    /Victoria/i,
+    /Kate/i,
+    /Serena/i,
+  ];
+  for (const re of premium) {
+    const v = voices.find(v => re.test(v.name || '') && en(v) && !knownMale.test(v.name || ''));
+    if (v) return v;
+  }
+
+  /* Tier 2: any voice tagged "female" (and English) */
+  const taggedFemale = voices.find(v => en(v) && /female/i.test(v.name || ''));
+  if (taggedFemale) return taggedFemale;
+
+  /* Tier 3: known female names with English locale, excluding known male */
+  const knownFemaleNames = /Zira|Susan|Allison|Ava|Victoria|Kate|Serena|Aditi|Kavya|Priya|Kiran|Lekha|Nora|Linda|Hazel|Catherine|Heather|Helena|Joana|Laura|Lucia|Maria|Elsa|Elena|Eva/i;
+  const female = voices.find(v => knownFemaleNames.test(v.name || '') && en(v) && !knownMale.test(v.name || ''));
+  if (female) return female;
+
+  /* Tier 4: any English voice that is NOT known male */
+  const safeEn = voices.find(v => en(v) && !knownMale.test(v.name || ''));
+  if (safeEn) return safeEn;
+
+  /* No safe female voice found — return null so we use browser default
+     (don't set utter.voice). Better than risking a male voice. */
+  return null;
+}
+
+function updateVoiceBadge() {
+  const badge = document.getElementById('voiceBadge');
+  if (!badge) return;
+  if (!voiceEnabled) { badge.style.display = 'none'; return; }
+  badge.textContent = '🔊 Narration ON';
+  badge.style.borderColor = '#4CAF50';
+  badge.style.color = '#2e7d32';
+  badge.style.display = 'block';
+}
+
+function loadVoices() {
+  if (!synth) return;
+  const v = pickFemaleVoice();
+  if (v) chosenVoice = v;
+}
+
+if (synth && 'onvoiceschanged' in synth) {
+  synth.addEventListener('voiceschanged', loadVoices);
+}
+
+/* speakSeq tracks the "current" speak call. If a newer speak() arrives,
+   the older one's callback is suppressed so visuals advance on the
+   latest narration only. */
+let speakSeq = 0;
+
+function speak(text, cb) {
+  if (!voiceEnabled || !synth) { if (cb) cb(); return; }
+
+  const mySeq = ++speakSeq;
+
+  // Hard-cancel everything in the queue
+  try { synth.cancel(); } catch(e) {}
+
+  const clean = text
+    .replace(/<[^>]*>/g, '')
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F1E6}-\u{1F1FF}\u{1F100}-\u{1F1FF}]/gu, '')
+    .replace(/[ⓘ&;]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!clean) { if (cb) cb(); return; }
+
+  // Refresh the chosen voice — guarantees we always have a female voice
+  // selected before speaking, never falling through to default mid-journey
+  if (!chosenVoice) chosenVoice = pickFemaleVoice();
+
+  // Wait until the synth has actually stopped before queuing the new
+  // utterance. Chrome's cancel() is async; speaking too fast can let
+  // both old + new utterances play at once → "two voices".
+  const tryStart = (attempts = 0) => {
+    // If a NEWER speak() has been called, abandon this one entirely
+    if (mySeq !== speakSeq) { if (cb) cb(); return; }
+    if (synth.speaking || synth.pending) {
+      if (attempts < 20) {
+        setTimeout(() => tryStart(attempts + 1), 30);
+        return;
+      }
+      // Force one more cancel and proceed
+      try { synth.cancel(); } catch(e) {}
+    }
+
+    // Final check that we're still the active speak() call
+    if (mySeq !== speakSeq) { if (cb) cb(); return; }
+
+    try {
+      const utter = new SpeechSynthesisUtterance(clean);
+      utter.rate = 0.95;
+      utter.pitch = 1.05;
+      utter.volume = 1.0;
+
+      // Lock in the female voice. Do this BEFORE setting any other
+      // properties to make sure the engine respects it.
+      if (chosenVoice) {
+        utter.voice = chosenVoice;
+        if (chosenVoice.lang) utter.lang = chosenVoice.lang;
+      }
+
+      utter.onstart = () => {
+        // Only update UI if this is still the active call
+        if (mySeq === speakSeq) {
+          document.getElementById('voiceBtn').classList.add('speaking');
+        }
+      };
+      utter.onend = () => {
+        if (mySeq === speakSeq) {
+          document.getElementById('voiceBtn').classList.remove('speaking');
+          if (cb) cb();
+        }
+        // If a newer call superseded us, the cb was already discarded
+      };
+      utter.onerror = () => {
+        if (mySeq === speakSeq) {
+          document.getElementById('voiceBtn').classList.remove('speaking');
+          if (cb) cb();
+        }
+        // No retry — retries cause overlapping voices. Visuals advance
+        // via narrate()'s safety timer if speech failed entirely.
+      };
+
+      currentUtter = utter;
+      synth.speak(utter);
+    } catch(e) {
+      if (mySeq === speakSeq && cb) cb();
+    }
+  };
+
+  // Small delay lets cancel() actually drain the queue
+  setTimeout(tryStart, 60);
+}
+
+function toggleVoice() {
+  voiceEnabled = !voiceEnabled;
+  const btn = document.getElementById('voiceBtn');
+  if (voiceEnabled) {
+    btn.textContent = '🔊';
+    btn.classList.remove('muted');
+    updateVoiceBadge();
+    speak('Narration on.');
+  } else {
+    btn.textContent = '🔇';
+    btn.classList.add('muted');
+    try { synth.cancel(); } catch(e) {}
+    updateVoiceBadge();
+  }
+}
+
+if (!synth) {
+  voiceEnabled = false;
+  const btn = document.getElementById('voiceBtn');
+  const badge = document.getElementById('voiceBadge');
+  if (btn) btn.style.display = 'none';
+  if (badge) badge.style.display = 'none';
+}
+
+// Initialize — try multiple times since voices populate late on Chrome
+updateVoiceBadge();
+loadVoices();
+setTimeout(loadVoices, 200);
+setTimeout(loadVoices, 800);
+setTimeout(loadVoices, 2000);
+
+// Chrome bug workaround: synth auto-pauses long utterances after ~15s
+setInterval(() => {
+  if (synth && synth.speaking && synth.paused) {
+    try { synth.resume(); } catch(e) {}
+  }
+}, 5000);
+
+/* ================== NARRATION HELPER ================== */
+function narrate(text, cb) {
+  const wordCount = text.split(/\s+/).filter(Boolean).length;
+  const fallbackMs = Math.max(2000, wordCount * 380);
+
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    if (cb) cb();
+  };
+
+  if (voiceEnabled && synth) {
+    speak(text, finish);
+    // Safety timer — advances visuals if speech somehow fails silently
+    setTimeout(finish, fallbackMs * 2 + 3000);
+  } else {
+    setTimeout(finish, fallbackMs);
+  }
+}
+
+/* ================== INTERACTIVE DECISION ================== */
+function askDecision(cfg) {
+  const prompt = document.getElementById('decisionPrompt');
+  document.getElementById('decisionTitle').textContent = cfg.title;
+  document.getElementById('decisionQuestion').textContent = cfg.question;
+  const optsEl = document.getElementById('decisionOptions');
+  const fb = document.getElementById('decisionFeedback');
+  fb.style.display = 'none';
+  optsEl.innerHTML = '';
+  cfg.options.forEach(opt => {
+    const b = document.createElement('button');
+    b.textContent = opt.label;
+    b.onclick = () => {
+      fb.className = 'decision-feedback ' + (opt.correct ? 'correct' : 'wrong');
+      fb.innerHTML = (opt.correct ? '✅ <b>Correct!</b> ' : '⚠️ <b>Not quite.</b> ') + opt.feedback;
+      fb.style.display = 'block';
+      Array.from(optsEl.children).forEach(c => c.disabled = true);
+      setTimeout(() => {
+        prompt.style.display = 'none';
+        if (cfg.onDone) cfg.onDone(opt.correct);
+      }, opt.correct ? 1600 : 2600);
+    };
+    optsEl.appendChild(b);
+  });
+  prompt.style.display = 'block';
+}
+
+/* ================== BUTTON MGMT ================== */
+const stepNames = {
+  btn1: { label: 'Start Delivery',    icon: '🍕' },
+  btn2: { label: 'Intelligence',      icon: '🧠' },
+  btn3: { label: 'AI System',         icon: '🤖' },
+  btn4: { label: 'Agent Action',      icon: '🕹️' },
+  btn5: { label: 'Rationality',       icon: '📊' },
+  btn6: { label: 'Logical Reasoning', icon: '📏' }
+};
+
+function finishStep(btnId) {
+  const btn = document.getElementById(btnId);
+  btn.classList.add('done');
+  btn.classList.remove('pulse');
+  btn.disabled = true;
+  const next = btn.nextElementSibling;
+  if (next && next.classList.contains('btn')) {
+    next.style.display = 'inline-flex';
+    next.classList.add('pulse');
+    showNextHint(next.id);
+  } else {
+    hideNextHint();
+  }
+}
+
+function showNextHint(nextBtnId) {
+  const info = stepNames[nextBtnId];
+  if (!info) return;
+  const hint = document.getElementById('nextHint');
+  document.getElementById('nextHintText').innerHTML =
+    `✓ <b>Concept complete!</b><br>Ready for the next one?<br>Tap <b>${info.icon} ${info.label}</b> below 👇`;
+  hint.classList.add('show');
+}
+
+function hideNextHint() {
+  document.getElementById('nextHint').classList.remove('show');
+}
+
+function beginStep(btnId) {
+  hideNextHint();
+  const b = document.getElementById(btnId);
+  if (b) b.classList.remove('pulse');
+}
+
+/* ================== STEPS ================== */
+function step1() {
+  beginStep('btn1');
+  setProgress(1);
+  updateExplain('pickup');
+
+  // Show the pizza shop — the car is picking up from here
+  restaurantEl.style.display = 'flex';
+  restaurantEl.style.opacity = '1';
+
+  showBubble('🍕 Pizza loaded!');
+  addLog('Pizza loaded at shop. Car is parked, waiting for clearance.', 'success');
+  typeConsole('Mission started. Goal: deliver pizza to Home.\nCar is parked. Sensors will check the road first.');
+  speak('Mission started. RoboCar has loaded the pizza and is parked outside the pizza shop. Now tap the Intelligence button so it can check the road before driving.');
+
+  // Position the car next to the shop, but DO NOT start road motion.
+  // The car is parked. Only after Intelligence verifies an empty road
+  // will it start driving (in step2_adapt).
+  car.classList.remove('frozen');   // wheels can idle but no road flow
+  car.classList.remove('moving');
+  car.style.left = '12%';
+  car.style.bottom = '30%';
+  // Note: NO startMotion() here — that would add .driving class
+
+  finishStep('btn1');
+}
+
+function step2() {
+  beginStep('btn2');
+  setProgress(2);
+  updateExplain('intelligence');
+
+  showBubble('🧠 What is Intelligence?', 3000);
+  typeConsole('Intelligence = SEE + UNDERSTAND + ADAPT.');
+  addLog('🧠 Intelligence starts. It has 3 simple parts.', 'info');
+
+  narrate(
+    'Before RoboCar can drive properly, it needs to be intelligent. What does intelligent mean? Three simple things. First, see the world. Second, understand what you see. Third, change your plan if needed. Let me show you each part.',
+    () => step2_see()
+  );
+}
+
+function step2_see() {
+  activateSensors(['sensorCam','sensorLidar','sensorRadar']);
+  scanOv.classList.add('on');
+  radar.classList.add('on');
+  showBubble('🧠 Step 1: SEE', 2500);
+  typeConsole('STEP 1 — SEE:\n  Camera, LiDAR, Radar are looking around.');
+  addLog('① SEE — Sensors turned ON: Camera, LiDAR, Radar.', 'info');
+
+  narrate(
+    'Step one. See. RoboCar turns on its cameras, its laser sensor called LiDAR, and its radar. These are like its eyes. Notice how they light up on the dashboard.',
+    () => step2_understand()
+  );
+}
+
+function step2_understand() {
+  typeConsole('STEP 2 — UNDERSTAND:\n  Road is clear. No cars. No people. Safe.');
+  addLog('② UNDERSTAND — Brain says: road is clear, safe to go.', 'info');
+  showBubble('🧠 Step 2: UNDERSTAND', 2500);
+
+  narrate(
+    'Step two. Understand. The brain looks at all the data from the eyes and figures out what it means. It sees an empty road, with no obstacles in the way.',
+    () => step2_adapt()
+  );
+}
+
+function step2_adapt() {
+  scanOv.classList.remove('on');
+  radar.classList.remove('on');
+  deactivateAllSensors();
+  typeConsole('STEP 3 — ADAPT:\n  Plan changed. Road is empty — starting the engine now.');
+  addLog('③ ADAPT — Road is clear. Engine ON, moving into driving lane.', 'success');
+  showBubble('🧠 Step 3: ADAPT ✓', 2500);
+
+  // Hide the shop — the car is leaving it behind. Fade out smoothly.
+  if (restaurantEl) {
+    restaurantEl.style.transition = 'opacity 0.6s ease';
+    restaurantEl.style.opacity = '0';
+    setTimeout(() => { restaurantEl.style.display = 'none'; }, 650);
+  }
+
+  // moveCar() will internally call startMotion() which adds .driving —
+  // the road and lanes start flowing from THIS moment, not before.
+  moveCar(28, { bottom: '18%' });
+
+  narrate(
+    'Step three. Adapt. Based on what it learned, RoboCar starts the engine and moves into the driving lane. See, understand, adapt. That is intelligence in action. Now tap A I System to learn the next concept.',
+    () => finishStep('btn2')
+  );
+}
+
+function step3() {
+  beginStep('btn3');
+  setProgress(3);
+  updateExplain('ai');
+
+  showBubble('🤖 What is AI?', 3000);
+  typeConsole('AI = a smart machine that does jobs needing a human brain.');
+  addLog('🤖 AI System starts. AI means a smart machine.', 'info');
+
+  narrate(
+    'What is A I? A I stands for Artificial Intelligence. It means a machine that can do jobs that usually need a human brain. Like reading a traffic light, recognising a face, or understanding what you are saying.',
+    () => step3_phase1_red()
+  );
+}
+
+function step3_phase1_red() {
+  activateSensors(['sensorCam']);
+  trafficLight.style.display = 'block';
+  tlRed.classList.add('on-red');
+  createTrafficCars();
+  showBubble('🤖 AI sees RED', 3000);
+  typeConsole('Computer Vision: image → "RED light" (98% sure).\nDecision: WAIT.');
+  addLog('🔴 AI saw RED traffic light using Computer Vision.', 'warn');
+  addLog('🛑 AI decided: stop and wait.', 'warn');
+  // Drive up to the light, then FREEZE for the red signal
+  moveCar(42, { bottom: '18%' });
+  setTimeout(() => freezeMotion(), 2000);
+
+  narrate(
+    'Look at the traffic light. RoboCar\'s A I is reading it using something called Computer Vision. This A I was trained on millions of pictures of traffic lights, so it can tell red from green in less than one second. Right now it sees red, so it has stopped completely.',
+    () => step3_phase2_amber()
+  );
+}
+
+function step3_phase2_amber() {
+  tlRed.classList.remove('on-red');
+  tlAmber.classList.add('on-amber');
+  typeConsole('Light changing: RED → AMBER.');
+  addLog('🟡 Light turning yellow — get ready.', 'info');
+
+  narrate(
+    'The light is turning yellow. Get ready to go.',
+    () => step3_phase3_green()
+  );
+}
+
+function step3_phase3_green() {
+  tlAmber.classList.remove('on-amber');
+  tlGreen.classList.add('on-green');
+  typeConsole('GREEN. AI says: "Safe to go."\nIt tells the car: accelerate.');
+  addLog('🟢 GREEN — AI says safe to go!', 'success');
+  addLog('🚗 AI sends: accelerate. Car starts moving.', 'success');
+  showBubble('🤖 GO!', 2000);
+  deactivateAllSensors();
+  // Unfreeze and drive
+  startMotion();
+  moveCar(55, { bottom: '18%' });
+
+  setTimeout(() => {
+    clearTrafficCars();
+    trafficLight.style.display = 'none';
+    tlGreen.classList.remove('on-green');
+  }, 2000);
+
+  narrate(
+    'Green light! The A I tells RoboCar it is safe to go. And this is not a toy idea. The same kind of A I is used by Tesla, Waymo, and other self-driving cars in real life. A I is everywhere around you, from Google Maps to Netflix to your phone\'s camera. Now tap Agent Action to learn the next concept.',
+    () => finishStep('btn3')
+  );
+}
+
+function step4() {
+  beginStep('btn4');
+  setProgress(4);
+  updateExplain('agent');
+
+  showBubble('🕹️ What is an Agent?', 3000);
+  typeConsole('Agent = a smart machine that has a GOAL and works alone.\nGoal: deliver the pizza.');
+  addLog('🕹️ Agent concept starts.', 'info');
+
+  narrate(
+    'Now let us learn about one of the most important ideas in A I: the Autonomous Agent. An agent is a software system that has a goal, senses its environment, and takes actions on its own, without a human controlling it step by step. Think of a robot vacuum cleaner. You press start, walk away, and it navigates the entire room by itself. Nobody guides each wheel turn. RoboCar is exactly that kind of agent. Its goal is to deliver the pizza. To do this, it runs a three-step loop called Sense, Think, Act, again and again, every second. Let me show you each step now.',
+    () => step4_sense()
+  );
+}
+
+function step4_sense() {
+  activateSensors(['sensorCam','sensorLidar','sensorRadar']);
+  showBubble('🕹️ 1. SENSE', 2500);
+  typeConsole('STEP 1 — SENSE: look around (no human needed).');
+  addLog('① SENSE — Agent looks around on its own.', 'info');
+
+  narrate(
+    'Step one. Sense. The agent looks at the world around it using all its sensors. Nobody told it to look. It did it by itself, because that is what agents do.',
+    () => step4_think()
+  );
+}
+
+function step4_think() {
+  showBubble('🕹️ 2. THINK', 2500);
+  typeConsole('STEP 2 — THINK: "Am I at home yet? No. Next action: drive forward."');
+  addLog('② THINK — Agent decides: "not home yet, move forward".', 'info');
+
+  narrate(
+    'Step two. Think. The agent checks its goal. Am I at the home yet? No. What should I do next? Drive forward towards the home.',
+    () => step4_act()
+  );
+}
+
+function step4_act() {
+  showBubble('🕹️ 3. ACT', 2500);
+  typeConsole('STEP 3 — ACT: moving forward. Then loop repeats.');
+  addLog('③ ACT — Agent drives itself. Loop runs again and again.', 'success');
+  deactivateAllSensors();
+  moveCar(66, { bottom: '18%' });
+
+  narrate(
+    'Step three. Act. The agent moves forward. Then the whole loop starts again: sense, think, act. This repeats many times every second, until the goal is complete. This ability to work alone toward a goal is called autonomy. Now tap Rationality to learn how agents choose the best action.',
+    () => finishStep('btn4')
+  );
+}
+
+function step5() {
+  beginStep('btn5');
+  setProgress(5);
+  updateExplain('rationality');
+  activateSensors(['sensorRadar','sensorLidar']);
+
+  const carLeft = parseFloat(car.style.left) || 66;
+  obstacle.style.left = (carLeft + 14) + '%';
+  obstacle.style.bottom = '18%';
+  obstacle.style.display = 'block';
+  obstacle.classList.add('warning');
+  // Stop completely for the obstacle
+  freezeMotion();
+  showBubble('⚠️ Obstacle!', 3000);
+  typeConsole('OBSTACLE ahead. Evaluating 3 options...\n  A) STOP    — safe, but delivery DELAYED\n  B) LANE-CHANGE — safe AND on-time ✓\n  C) CRASH   — fails safety goal ✗');
+  addLog('⚠️ Obstacle detected in driving lane.', 'warn');
+  addLog('🧮 Comparing utility of 3 options.', 'info');
+
+  narrate(
+    'Uh oh. A construction barrier is blocking the road. RoboCar has stopped. This is where rationality comes in. A rational agent never acts randomly. It looks at every possible option, thinks about the outcome of each, and picks the one that gives the best overall result. Now it is your turn. Pick the rational choice.',
+    () => {
+      askDecision({
+        title: '🤔 What is the RATIONAL choice?',
+        question: 'A barrier is blocking RoboCar\'s lane. Which action gives the best OVERALL outcome?',
+        options: [
+          {
+            label: '🛑 A) Stop and wait',
+            correct: false,
+            feedback: '<b>Stopping is SAFE</b>, so the safety goal is met ✓. But the <b>delivery will be delayed</b> ✗. A rational agent satisfies the <b>maximum</b> number of goals — stopping only achieves one.'
+          },
+          {
+            label: '↗️ B) Change to adjacent lane',
+            correct: true,
+            feedback: '<b>Perfect!</b> This is the rational choice. It is <b>SAFE</b> (no collision) ✓ AND keeps the delivery <b>ON TIME</b> ✓. A rational agent always picks the action that maximises the overall outcome — and lane-change achieves both goals.'
+          },
+          {
+            label: '💥 C) Drive through the barrier',
+            correct: false,
+            feedback: '<b>Never!</b> This breaks the most important goal — <b>safety</b>. A rational agent treats safety as non-negotiable. Rationality is not about speed; it is about the <b>best balanced outcome</b>.'
+          }
+        ],
+        onDone: () => continueStep5()
+      });
+    }
+  );
+}
+
+function continueStep5() {
+  obstacle.classList.remove('warning');
+  obstacle.style.display = 'none';
+  showBubble('↗️ Lane change ✓', 2500);
+  typeConsole('Choice: LANE-CHANGE (utility = max). Safety ✓ + Delivery ✓.');
+  addLog('✓ Rational action: LANE-CHANGE executed. Both goals met.', 'success');
+  // Resume motion
+  startMotion();
+  moveCar(78, { bottom: '26%' });
+  deactivateAllSensors();
+
+  narrate(
+    'Lane change executed. That is rational behaviour — pick the option with the best overall outcome. Now tap Logical Reasoning to see the final concept.',
+    () => finishStep('btn5')
+  );
+}
+
+function step6() {
+  beginStep('btn6');
+  setProgress(6);
+  updateExplain('reasoning');
+
+  startMotion();
+  car.style.left = '58%';
+  car.style.bottom = '18%';
+  car.classList.add('moving');
+  if (sceneEl) sceneEl.classList.add('driving-fast');
+  setTimeout(() => {
+    car.classList.remove('moving');
+    if (sceneEl) sceneEl.classList.remove('driving-fast');
+    // .driving stays on — car keeps idling, lanes keep flowing
+  }, 1500);
+
+  showBubble('📏 What is Logic?', 3000);
+  typeConsole('Logic = strict IF-THEN rules. Always gives the correct answer.');
+  addLog('📏 Logical Reasoning starts. Uses strict rules.', 'info');
+
+  narrate(
+    'Now the final concept. Logical Reasoning. This one is different from A I. A I guesses the right answer based on patterns it has seen before. But logic does not guess. Logic uses strict I F T H E N rules, and it always gives the correct answer, one hundred percent of the time. When lives are at stake, guessing is not good enough. So for safety, we use logic. Let me show you how it works.',
+    () => step6_load_rule()
+  );
+}
+
+function step6_load_rule() {
+  ruleSection.style.display = 'block';
+  ruleBox.innerHTML = '<code>IF</code> person_in_path <code>THEN</code> stop_the_car';
+  typeConsole('STEP 1 — LOAD THE RULE:\n  IF person is in path THEN stop the car.');
+  addLog('① RULE LOADED — IF person in path THEN stop.', 'rule');
+  showBubble('📏 Rule ready', 2500);
+  activateSensors(['sensorCam','sensorLidar']);
+
+  narrate(
+    'Here is RoboCar\'s safety rule. I F there is a person in my path, T H E N stop the car. This rule is very simple, but it is unbreakable.',
+    () => step6_pedestrian_appears()
+  );
+}
+
+function step6_pedestrian_appears() {
+  const crossingLeft = 78;
+  const zebra = document.getElementById('zebra');
+  zebra.style.left = (crossingLeft - 1) + '%';
+  zebra.style.display = 'block';
+
+  pedestrian.style.transition = 'none';
+  pedestrian.style.left = crossingLeft + '%';
+  pedestrian.style.bottom = '50%';
+  pedestrian.style.display = 'block';
+  pedestrian.classList.remove('walking');
+
+  typeConsole('A person is waiting on the sidewalk, ahead of the car...');
+  addLog('👀 Person is standing on the sidewalk, about to cross.', 'info');
+  showBubble('🚶 On sidewalk', 2500);
+
+  narrate(
+    'Look ahead. A person is standing on the sidewalk, about to step onto the zebra crossing. Watch carefully to see what happens when they enter RoboCar\'s path.',
+    () => step6_pedestrian_crosses()
+  );
+}
+
+function step6_pedestrian_crosses() {
+  pedestrian.classList.add('walking');
+  void pedestrian.offsetWidth;
+  pedestrian.style.transition = 'bottom 2.8s linear';
+  pedestrian.style.bottom = '20%';
+
+  typeConsole('STEP 2 — WATCH:\n  A person is walking across the zebra crossing...');
+  addLog('🚶 Person is stepping onto the zebra crossing.', 'warn');
+  showBubble('🚶 Crossing!', 2500);
+
+  narrate(
+    'The person has stepped off the sidewalk and is now walking across the road, directly in front of RoboCar.',
+    () => step6_premise_true()
+  );
+}
+
+function step6_premise_true() {
+  typeConsole('PREMISE TRUE: person is now in the car\'s path.\nSTEP 3 — APPLY THE RULE. What must happen?');
+  addLog('② PREMISE — Person is IN the car\'s path. IF is TRUE.', 'warn');
+  showBubble('🚶 In my path!', 2500);
+
+  narrate(
+    'The person is now directly in the path of the car. So the I F part of the rule is true. According to strict logic, what must RoboCar do?',
+    () => {
+      askDecision({
+        title: '🧩 Apply the RULE',
+        question: 'The IF condition is now TRUE (person is in path). What does the rule say RoboCar MUST do?',
+        options: [
+          {
+            label: '📯 Honk to warn them',
+            correct: false,
+            feedback: '<b>Not correct.</b> Honking may warn the person, but the rule clearly says <code>THEN stop the car</code>. In logic, you must do exactly what the THEN part says. "Close enough" is not allowed.'
+          },
+          {
+            label: '🛑 STOP the car',
+            correct: true,
+            feedback: '<b>Yes! Exactly right.</b> The IF part is true, so the THEN action must happen. This is called <b>deduction</b> — the answer is 100% guaranteed, not a guess. That is why hospitals, airplanes, and cars use logic for safety rules.'
+          },
+          {
+            label: '🏎️ Drive faster to pass',
+            correct: false,
+            feedback: '<b>Never!</b> This breaks the rule AND puts a person in danger. Good safety rules in AI always make "protect humans" a guaranteed result — not a choice.'
+          }
+        ],
+        onDone: () => phase4Execute()
+      });
+    }
+  );
+}
+
+function phase4Execute() {
+  // Freeze the car for the pedestrian
+  freezeMotion();
+  typeConsole('STEP 4 — DO IT:\n  Rule fires. Brakes applied. Car stopped.');
+  addLog('③ DEDUCTION — Rule fires. Answer: STOP (guaranteed).', 'rule');
+  addLog('④ ACTION — Brakes applied. Car fully stopped.', 'success');
+  showBubble('🛑 STOPPED ✓', 2500);
+
+  narrate(
+    'The rule fires! The answer is STOP, one hundred percent guaranteed. RoboCar presses the brakes and stops completely. Now the person is completely safe to finish crossing.',
+    () => {
+      pedestrian.style.transition = 'bottom 2.6s linear';
+      pedestrian.style.bottom = '2%';
+      addLog('🚶 Person continuing across to the other side...', 'info');
+
+      setTimeout(() => {
+        pedestrian.style.display = 'none';
+        pedestrian.classList.remove('walking');
+        document.getElementById('zebra').style.display = 'none';
+        typeConsole('Road is clear. Final step: deliver the pizza to the home.');
+        addLog('✓ Person crossed safely. Road is clear.', 'success');
+
+        narrate(
+          'The person is safe on the other side. The road is clear. There is the home up ahead. RoboCar is now heading to the home for the final delivery.',
+          () => {
+            deactivateAllSensors();
+
+            // Reveal the home — it comes into view as the car approaches
+            if (homeEl) {
+              homeEl.style.display = 'flex';
+              homeEl.style.opacity = '1';
+            }
+
+            // Resume motion and drive to home
+            startMotion();   // adds .driving
+            car.classList.add('moving');
+            if (sceneEl) sceneEl.classList.add('driving-fast');
+            car.style.left = 'calc(100% - 130px)';
+            car.style.bottom = '30%';
+            setTimeout(() => {
+              car.classList.remove('moving');
+              if (sceneEl) sceneEl.classList.remove('driving-fast');
+              // completeDelivery() will call freezeMotion() which removes .driving
+              completeDelivery();
+            }, 2100);
+          }
+        );
+      }, 2800);
+    }
+  );
+}
+
+function completeDelivery() {
+  setProgress(7);
+  hideNextHint();
+  document.getElementById('btn6').classList.remove('pulse');
+  homeEl.classList.add('home-done');
+  // Final stop — freeze the car
+  freezeMotion();
+  fireConfetti();
+  showBubble('🎉 Delivered!', 4000);
+  typeConsole('Mission COMPLETE. Pizza delivered safely. All 5 AI concepts demonstrated.');
+  addLog('🎉 Delivery complete! Mission success.', 'success');
+  deactivateAllSensors();
+  ruleSection.style.display = 'none';
+
+  document.getElementById('explainIcon').textContent = '🎉';
+  document.getElementById('explainTitle').textContent = 'Delivery Complete!';
+  document.getElementById('explainDef').innerHTML = 'You\'ve watched all <b>5 core AI concepts</b> work together: <b>Intelligence</b> (perception), <b>AI</b> (learned models), <b>Agent</b> (autonomy), <b>Rationality</b> (optimal choice), and <b>Logical Reasoning</b> (IF-THEN rules). This is how real self-driving cars actually operate.';
+  document.getElementById('explainTags').innerHTML = '<span class="tag">All concepts ✓</span><span class="tag real">Waymo uses all 5</span><span class="tag real">Tesla uses all 5</span>';
+
+  speak('Delivery complete! You have seen all five A I concepts working together. Intelligence, Artificial Intelligence, Autonomous Agent, Rational Behaviour, and Logical Reasoning. This is how real self-driving cars actually operate.');
+  finishStep('btn6');
+
+  const resetBtn = document.createElement('button');
+  resetBtn.className = 'btn';
+  resetBtn.innerHTML = '🔄 Start Over';
+  resetBtn.onclick = () => location.reload();
+  document.getElementById('controls').appendChild(resetBtn);
+}
+
+/* ================== HELPERS ================== */
+function createTrafficCars() {
+  const scene = document.getElementById('scene');
+  for (let i = 0; i < 3; i++) {
+    const tc = document.createElement('div');
+    tc.className = 'traffic-car';
+    tc.textContent = '🚙';
+    tc.style.bottom = '5%';
+    tc.style.left = '100%';
+    tc.style.display = 'block';
+    tc.style.transition = `left ${4 + i*0.5}s linear`;
+    scene.appendChild(tc);
+    trafficCars.push(tc);
+    setTimeout(() => { tc.style.left = '-10%'; }, 50 + i*600);
+  }
+}
+function clearTrafficCars() {
+  trafficCars.forEach(c => c.remove());
+  trafficCars = [];
+}
+
+function fireConfetti() {
+  const scene = document.getElementById('scene');
+  const colors = ['#ff5733','#ffc107','#4CAF50','#2196F3','#E91E63','#9C27B0'];
+  for (let i = 0; i < 30; i++) {
+    const c = document.createElement('div');
+    c.className = 'confetti firing';
+    c.style.left = (Math.random() * 100) + '%';
+    c.style.background = colors[i % colors.length];
+    c.style.animationDelay = (Math.random() * 0.5) + 's';
+    c.style.transform = `rotate(${Math.random()*360}deg)`;
+    scene.appendChild(c);
+    setTimeout(() => c.remove(), 2500);
+  }
+}
+
+/* ================== INIT ================== */
+setProgress(0);
+
+window.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('btn1').classList.add('pulse');
+  const hint = document.getElementById('nextHint');
+  document.getElementById('nextHintText').innerHTML =
+    `👋 <b>Welcome!</b><br>Tap <b>🍕 Start Delivery</b> to launch RoboCar and see <b>5 AI concepts</b> in action!`;
+  hint.classList.add('show');
+});
+</script>
+</body>
+</html>

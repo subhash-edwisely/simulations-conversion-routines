@@ -1,0 +1,1488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Bending Stress Challenge</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600&display=swap');
+
+:root {
+  --bg: #EEF2F7;
+  --white: #FFFFFF;
+  --card: #FFFFFF;
+  --border: #D1D9E6;
+  --border2: #E2E8F4;
+  --hdr: #1A237E;
+  --ac: #1A73E8;
+  --ac2: #0097A7;
+  --ac3: #5C35D4;
+  --tx: #1A1E2E;
+  --txm: #4B5563;
+  --txs: #8A94A8;
+  --comp: #1565C0;
+  --tens: #C62828;
+  --neu: #2E7D32;
+  --sh: 0 2px 16px rgba(20,40,100,.09);
+  --sh2: 0 1px 6px rgba(20,40,100,.06);
+  --radius: 12px;
+  --radius-sm: 8px;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  height: 100%; width: 100%;
+  font-family: 'Inter', sans-serif;
+  background: var(--bg);
+  color: var(--tx);
+  overflow: hidden;
+  font-size: 13px;
+}
+
+/* ── HEADER ── */
+.hdr {
+  height: 44px;
+  background: linear-gradient(135deg, #1A237E 0%, #1565C0 60%, #0097A7 100%);
+  display: flex; align-items: center; gap: 10px;
+  padding: 0 16px; flex-shrink: 0;
+}
+.hdr-icon { font-size: 18px; }
+.hdr-title { font-size: 22px; font-weight: 800; color: #fff; letter-spacing: .2px; }
+.hdr-sub { font-size: 16px; color: rgba(255,255,255,.65); margin-top: 1px; }
+.hdr-right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+.steps { display: flex; align-items: center; gap: 5px; }
+.step { display: flex; align-items: center; gap: 4px; font-size: 9px; color: rgba(255,255,255,.7); font-weight: 600; }
+.stepdot { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.3); transition: all .3s; }
+.stepdot.active { background: #69F0AE; box-shadow: 0 0 7px #69F0AE; }
+.stepdot.done { background: #64B5F6; }
+.score-badge {
+  background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.25);
+  border-radius: 20px; padding: 3px 12px;
+  font-family: 'JetBrains Mono', monospace; font-size:14px; font-weight: 600; color: #fff;
+}
+
+/* ── 3-PANEL GRID ── */
+.app {
+  height: calc(100vh - 44px);
+  display: grid;
+  grid-template-columns: calc(50vw - 12px) 1fr;
+  grid-template-rows: 1fr 300px;
+  grid-template-areas: "beam quiz" "concepts info";
+  gap: 7px;
+  padding: 7px;
+}
+
+/* PANEL SHELL */
+.panel {
+  background: var(--card);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  box-shadow: var(--sh);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
+}
+.panel-hdr {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 7px 14px;
+  border-bottom: 1px solid var(--border2);
+  background: #F8FAFF;
+  flex-shrink: 0;
+}
+.panel-title {
+  font-size: 16px; font-weight: 800; letter-spacing: 1px;
+  text-transform: uppercase; color: var(--ac2);
+}
+
+/* ──────────────────────────────────────
+   PANEL 1 — BEAM
+────────────────────────────────────── */
+.beam-panel { grid-area: beam; }
+.info-panel { grid-area: info; }
+.legend-row { display: flex; gap: 14px; flex-wrap: wrap; }
+.leg-item { display: flex; align-items: center; gap: 4px; font-size: 9px; font-weight: 600; color: var(--txm); }
+.leg-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+.canvas-wrap {
+  flex: 1; min-height: 0; overflow: hidden; position: relative;
+  background: linear-gradient(145deg, #E8EFF8 0%, #EDF3FA 50%, #E2EAF4 100%);
+}
+#cv { display: block; width: 100%; height: 100%; }
+
+/* stress legend strip */
+.stress-strip {
+  display: none; flex-wrap: wrap; gap: 12px;
+  padding: 5px 14px; border-top: 1px solid var(--border2);
+  background: #F8FAFF; flex-shrink: 0;
+}
+.stress-strip.show { display: flex; }
+.sleg { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--txm); }
+.sdot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+/* ──────────────────────────────────────
+   PANEL 2 — KEY CONCEPTS
+────────────────────────────────────── */
+.concepts-panel { grid-area: concepts; }
+.concepts-body {
+  flex: 1; min-height: 0; overflow: hidden;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  padding: 8px 12px;
+}
+
+/* Formula tile */
+.tile {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  display: flex; flex-direction: column; gap: 4px;
+  overflow: hidden; min-height: 0;
+}
+.tile-hdr {
+  font-size: 12px; font-weight: 800; letter-spacing: .8px;
+  text-transform: uppercase; color: var(--ac3); margin-bottom: 2px;
+}
+
+/* formula items */
+.formula-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.formula-chip {
+  background: #fff; border: 1px solid #C7D7F5;
+  border-radius: 6px; padding: 3px 8px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px; font-weight: 600; color: var(--ac);
+}
+.formula-label { font-size: 8px; color: var(--txs); }
+.active-arrow-box {
+  margin-top: auto;
+  background: #EEF4FF; border: 1px dashed #93B8F5;
+  border-radius: 6px; padding: 4px 8px;
+  font-size: 9px; color: var(--txm);
+}
+.active-arrow-box span { font-weight: 700; color: var(--ac); font-family: 'JetBrains Mono', monospace; }
+
+/* bending rule */
+.rule-box {
+  background: linear-gradient(135deg,#EEF4FF,#E8F5FF);
+  border: 1px solid #C3D8F8; border-radius: 6px; padding: 6px 8px;
+}
+.rule-main { font-size: 12px; line-height: 1.6; color: var(--txm); margin-bottom: 5px; }
+.rule-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 8px; }
+.rule-row { display: flex; align-items: center; gap: 3px; font-size: 9px; color: var(--txm); line-height: 1.5; }
+.pill { padding: 0 5px; border-radius: 3px; font-size: 8px; font-weight: 700; }
+.pill-c { background: #BBDEFB; color: #0D47A1; }
+.pill-t { background: #FFCDD2; color: #B71C1C; }
+
+/* corner pts */
+.pts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.pt-card {
+  border-radius: 7px; padding: 6px 7px;
+  border: 1.5px solid transparent; text-align: center;
+  transition: transform .2s;
+}
+.pt-card.A { background: #F5EEF9; border-color: #D7AEED; }
+.pt-card.B { background: #E0F7FA; border-color: #80DEEA; }
+.pt-card.C { background: #FFF3E0; border-color: #FFCC80; }
+.pt-card.D { background: #E8F5E9; border-color: #A5D6A7; }
+.pt-dot { width: 10px; height: 10px; border-radius: 50%; margin: 0 auto 3px; }
+.pt-name { font-size: 12px; font-weight: 800; }
+.pt-faces { font-size: 8px; color: var(--txm); line-height: 1.3; margin-top: 1px; }
+.pt-stress {
+  margin-top: 4px; font-size: 8px; font-weight: 700;
+  padding: 1px 6px; border-radius: 3px; display: inline-block;
+}
+.pt-stress.c { background: #BBDEFB; color: #0D47A1; }
+.pt-stress.t { background: #FFCDD2; color: #B71C1C; }
+.pt-stress.na { background: #EEEEEE; color: #757575; }
+
+/* stress types */
+.stress-list { display: flex; flex-direction: column; gap: 6px; }
+.stress-row { display: flex; gap: 7px; align-items: flex-start; }
+.stress-icon { font-size: 14px; flex-shrink: 0; margin-top: 1px; }
+.stress-text { font-size: 12px; line-height: 1.55; color: var(--txm); }
+.stress-text strong { color: var(--tx); }
+
+.sign-box {
+  background: linear-gradient(135deg,#E8F5E9,#F1F8E9);
+  border: 1px solid #C8E6C9; border-radius: 6px; padding: 6px 8px;
+  font-size: 12px; line-height: 1.65; color: var(--txm);
+}
+.sign-box strong { color: #2E7D32; }
+
+/* ──────────────────────────────────────
+   PANEL 3 — QUIZ
+────────────────────────────────────── */
+.quiz-panel { grid-area: quiz; }
+.quiz-body {
+  flex: 1; min-height: 0; overflow: hidden;
+  display: flex; flex-direction: column;
+  gap: 5px; padding: 8px 11px;
+}
+
+/* question */
+.q-section { flex-shrink: 0; }
+.q-label { font-size: 16px; font-weight: 800; letter-spacing: .9px; text-transform: uppercase; color: var(--ac); margin-bottom: 4px; display: flex; align-items: center; gap: 5px; }
+.q-label::before { content: ''; width: 3px; height: 11px; background: var(--ac); border-radius: 2px; display: inline-block; }
+.q-text { font-size: 16px; font-weight: 500; color: var(--tx); line-height: 1.6; }
+.q-pt { background: var(--ac); color: #fff; padding: 0px 6px; border-radius: 4px; font-weight: 700; font-size: 16px; }
+.q-face { background: var(--ac3); color: #fff; padding: 0px 6px; border-radius: 4px; font-weight: 700; font-size: 16px; }
+.q-stress { color: #fff; padding: 0px 6px; border-radius: 4px; font-weight: 700; font-size: 16px; }
+.q-stress.compression { background: var(--comp); }
+.q-stress.tension { background: var(--tens); }
+
+/* ── QUESTION BLINK HIGHLIGHT ── */
+@keyframes questionBlink {
+  0%   { background: transparent; box-shadow: none; border-color: transparent; }
+  25%  { background: rgba(26,115,232,0.10); box-shadow: 0 0 0 2px rgba(26,115,232,0.30), 0 2px 12px rgba(26,115,232,0.15); border-color: rgba(26,115,232,0.40); }
+  50%  { background: transparent; box-shadow: none; border-color: transparent; }
+  75%  { background: rgba(26,115,232,0.10); box-shadow: 0 0 0 2px rgba(26,115,232,0.30), 0 2px 12px rgba(26,115,232,0.15); border-color: rgba(26,115,232,0.40); }
+  100% { background: rgba(26,115,232,0.06); box-shadow: 0 0 0 1.5px rgba(26,115,232,0.25); border-color: rgba(26,115,232,0.30); }
+}
+
+.q-section {
+  flex-shrink: 0;
+  border-radius: 8px;
+  border: 1.5px solid transparent;
+  padding: 5px 8px;
+  transition: background 0.4s ease, box-shadow 0.4s ease, border-color 0.4s ease;
+}
+
+.q-section.blinking {
+  animation: questionBlink 1s ease-in-out 3;
+  animation-fill-mode: forwards;
+}
+
+.q-section.highlighted {
+  background: rgba(26,115,232,0.06);
+  box-shadow: 0 0 0 1.5px rgba(26,115,232,0.25);
+  border-color: rgba(26,115,232,0.30);
+}
+/* ── END QUESTION BLINK ── */
+
+/* choices — 1.5x height compact horizontal */
+.choices {
+  display: grid; grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 5px;
+  height: 150px;
+  flex-shrink: 0;
+}
+.choice-btn {
+  border: 1.5px solid var(--border);
+  background: var(--white); border-radius: 8px;
+  cursor: pointer; font-family: 'Inter', sans-serif;
+  display: flex; flex-direction: row; align-items: center; justify-content: flex-start;
+  gap: 7px; padding: 6px 10px; transition: all .18s;
+  min-height: 0; text-align: left;
+}
+.choice-btn:hover:not(:disabled) {
+  border-color: var(--ac); background: #EEF4FF;
+  box-shadow: 0 2px 8px rgba(26,115,232,.15);
+}
+.choice-btn:disabled { cursor: default; }
+.ch-emoji { font-size: 16px; line-height: 1; flex-shrink: 0; }
+.ch-name { font-size: 14px; font-weight: 700; color: var(--tx); }
+.ch-desc { font-size: 13px; color: var(--txm); }
+.ch-badge { font-size: 12px; font-weight: 700; padding: 1px 4px; border-radius: 3px; }
+.badge-v { background: #E3F2FD; color: #1565C0; }
+.badge-l { background: #FFF3E0; color: #E65100; }
+
+/* result */
+.result-bar {
+  display: none; align-items: flex-start; gap: 6px;
+  padding: 5px 8px; border-radius: 7px; flex-shrink: 0;
+}
+.result-bar.show { display: flex; }
+.result-bar.ok { background: #E8F5E9; border: 1.5px solid #A5D6A7; }
+.result-bar.no { background: #FFEBEE; border: 1.5px solid #FFCDD2; }
+.result-icon { font-size: 14px; flex-shrink: 0; }
+.result-text { font-size: 14px; font-weight: 600; color: var(--txm); line-height: 1.45; }
+
+/* explanation — compact single line, no flex:1 growth */
+.expl {
+  display: none; padding: 5px 8px; background: #F4F8FF;
+  border-left: 3px solid var(--ac); border-radius: 0 7px 7px 0;
+  font-size: 12px; line-height: 1.65; color: var(--txm);
+  flex-shrink: 0; max-height: 60px; overflow-y: auto;
+}
+.expl.show { display: block; }
+
+/* next btn */
+.next-btn {
+  display: none; width: 100%; padding: 7px;
+  background: linear-gradient(135deg, var(--ac) 0%, var(--ac2) 100%);
+  color: #fff; border: none; border-radius: 12px;
+  font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 700;
+  cursor: pointer; letter-spacing: .4px;
+  transition: opacity .2s; flex-shrink: 0;
+  align-items: center; justify-content: center; gap: 6px;
+}
+.next-btn:hover { opacity: .88; }
+.next-btn.show { display: flex; }
+
+/* ──────────────────────────────────────
+   PANEL 4 — QUICK REFERENCE INFO
+────────────────────────────────────── */
+.info-panel-body {
+  flex: 1; min-height: 0; overflow: hidden;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 6px;
+  padding: 7px 10px;
+}
+.info-card {
+  border-radius: 9px; padding: 8px 10px;
+  display: flex; flex-direction: column; gap: 4px;
+  overflow: hidden; min-height: 0;
+}
+.info-card.blue  { background: #EEF4FF; border: 1px solid #C3D8F8; }
+.info-card.green { background: #E8F5E9; border: 1px solid #C8E6C9; }
+.info-card.amber { background: #FFF8E1; border: 1px solid #FFE082; }
+.info-card.purple{ background: #F3E5F5; border: 1px solid #CE93D8; }
+.ic-title {
+  font-size: 12px; font-weight: 800; letter-spacing: .7px;
+  text-transform: uppercase; margin-bottom: 3px;
+}
+.ic-title.blue   { color: #1565C0; }
+.ic-title.green  { color: #2E7D32; }
+.ic-title.amber  { color: #E65100; }
+.ic-title.purple { color: #7B1FA2; }
+.ic-row { display: flex; align-items: flex-start; gap: 4px; font-size: 12px; line-height: 1.6; color: var(--txm); }
+.ic-row strong { color: var(--tx); }
+.ic-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; margin-top: 3px; }
+.ic-formula {
+  font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700;
+  color: var(--ac); background: rgba(255,255,255,.7);
+  border-radius: 5px; padding: 2px 7px; display: inline-block; margin-bottom: 2px;
+}
+.ic-list { display: flex; flex-direction: column; gap: 3px; }
+.ic-badge-row { display: flex; align-items: center; gap: 4px; font-size: 9px; color: var(--txm); }
+.ic-pill { padding: 0 5px; border-radius: 3px; font-size: 8px; font-weight: 700; }
+.icp-c { background: #BBDEFB; color: #0D47A1; }
+.icp-t { background: #FFCDD2; color: #B71C1C; }
+/* ── PERFORMANCE STATS ── */
+.stats-box {
+  flex: 1; min-height: 0;
+  background: linear-gradient(135deg, #F8FAFF 0%, #F0F5FF 100%);
+  border: 1px solid #D6E4FF;
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: flex; flex-direction: column; gap: 5px;
+  overflow: hidden;
+}
+.stats-hdr {
+  font-size: 13px; font-weight: 800; letter-spacing: .8px;
+  text-transform: uppercase; color: var(--ac);
+  flex-shrink: 0;
+}
+.stats-grid {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  flex: 1;
+  min-height: 0;
+}
+.stat-card {
+  border-radius: 8px; padding: 0;
+  text-align: center;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 3px;
+}
+.stat-total  { background: #EEF4FF; border: 1px solid #C3D8F8; }
+.stat-correct{ background: #E8F5E9; border: 1px solid #C8E6C9; }
+.stat-wrong  { background: #FFEBEE; border: 1px solid #FFCDD2; }
+.stat-acc    { background: #FFF8E1; border: 1px solid #FFE082; }
+.stat-val {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 22px; font-weight: 800; line-height: 1;
+}
+.stat-total  .stat-val { color: var(--ac); }
+.stat-correct .stat-val { color: #2E7D32; }
+.stat-wrong  .stat-val { color: #C62828; }
+.stat-acc    .stat-val { color: #E65100; }
+.stat-lbl { font-size: 10px; color: var(--txs); font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+
+.acc-bar-wrap { flex-shrink: 0; display: flex; flex-direction: column; gap: 2px; }
+.acc-bar-track {
+  height: 6px; background: #E2E8F4; border-radius: 4px; overflow: hidden;
+}
+.acc-bar-fill {
+  height: 100%; border-radius: 4px;
+  background: linear-gradient(90deg, #1A73E8, #0097A7);
+  transition: width .5s ease, background .4s ease;
+}
+.acc-bar-label { font-size: 9px; color: var(--txs); font-style: italic; }
+
+/* stats-bottom: streak + hint, each 50% width, full remaining height */
+.stats-bottom {
+  flex: 1; min-height: 0;
+  display: flex; gap: 6px; align-items: stretch;
+}
+.streak-box {
+  flex: 1; min-width: 0;
+  background: linear-gradient(135deg, #FFF3E0, #FFF8E1);
+  border: 1px solid #FFE082; border-radius: 8px;
+  padding: 6px 10px;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 5px;
+}
+.streak-icon { font-size: 22px; line-height: 1; }
+.streak-text { font-size: 14px; font-weight: 700; color: #E65100; text-align: center; }
+
+/* hint-action-btn: 50% width, full height, with hint overlay */
+.hint-action-wrap {
+  flex: 1; min-width: 0; position: relative;
+  border-radius: 8px; overflow: hidden;
+}
+.hint-action-btn {
+  width: 100%; height: 100%;
+  background: linear-gradient(135deg, #5C2D91, #7B1FA2);
+  border: none; border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 11px; font-weight: 700; color: #fff;
+  cursor: pointer; font-family: 'Inter', sans-serif;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 4px;
+  letter-spacing: .3px;
+  box-shadow: 0 2px 8px rgba(92,45,145,.25);
+  transition: opacity .2s;
+}
+.hint-action-btn:hover:not(:disabled) { opacity: .88; }
+.hint-action-btn:disabled { opacity: .45; cursor: default; }
+.hint-action-btn .hab-icon { font-size: 18px; }
+.hint-action-btn .hab-label { font-size: 14px; font-weight: 700; }
+.hint-action-btn .hab-count { font-size: 14px; opacity: .8; font-weight: 600; }
+
+/* hint overlay shown on click */
+.hint-overlay {
+  position: absolute; inset: 0;
+  background: linear-gradient(135deg, #4A148C, #6A1B9A);
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: none; flex-direction: column;
+  align-items: flex-start; justify-content: center;
+  gap: 4px; z-index: 5;
+  animation: hint-fade-in .25s ease;
+}
+.hint-overlay.show { display: flex; }
+@keyframes hint-fade-in { from { opacity:0; transform:scale(.97); } to { opacity:1; transform:scale(1); } }
+.hint-overlay-txt {
+  font-size: 12px; color: #fff; line-height: 1.6; font-weight: 500;
+}
+.hint-overlay-badge {
+  font-size: 12px; font-weight: 700; color: rgba(255,255,255,.7);
+  background: rgba(255,255,255,.15); border-radius: 4px;
+  padding: 1px 6px; flex-shrink: 0;
+}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="hdr">
+  <div class="hdr-icon">🏗️</div>
+  <div>
+    <div class="hdr-title">Bending Stress Challenge</div>
+  </div>
+  <div class="hdr-right">
+    <div class="steps">
+      <div class="step"><div class="stepdot active" id="sd1"></div>Observe</div>
+      <div class="step"><div class="stepdot" id="sd2"></div>Answer</div>
+      <div class="step"><div class="stepdot" id="sd3"></div>Result</div>
+    </div>
+    <div class="score-badge" id="sc">0 / 0</div>
+  </div>
+</div>
+
+<!-- 3-PANEL APP -->
+<div class="app">
+
+  <!-- ══ PANEL 1: BEAM ══ -->
+  <div class="panel beam-panel">
+    <div class="panel-hdr">
+      <span class="panel-title">3D Beam Visualisation</span>
+      <div class="legend-row">
+        <div class="leg-item"><div class="leg-dot" style="background:#7B1FA2"></div>A Top-Front</div>
+        <div class="leg-item"><div class="leg-dot" style="background:#0097A7"></div>B Top-Back</div>
+        <div class="leg-item"><div class="leg-dot" style="background:#E65100"></div>C Bot-Back</div>
+        <div class="leg-item"><div class="leg-dot" style="background:#2E7D32"></div>D Bot-Front</div>
+      </div>
+    </div>
+    <div class="canvas-wrap" id="cv-wrap"><canvas id="cv"></canvas></div>
+    <div class="stress-strip" id="stress-strip">
+      <div class="sleg"><div class="sdot" style="background:#1565C0"></div>Compression (Blue)</div>
+      <div class="sleg"><div class="sdot" style="background:#E53935"></div>Tension (Red)</div>
+      <div class="sleg"><div class="sdot" style="background:#2E7D32"></div>Neutral Axis</div>
+    </div>
+  </div>
+
+  <!-- ══ PANEL 2: KEY CONCEPTS ══ -->
+  <div class="panel concepts-panel">
+    <div class="panel-hdr">
+      <span class="panel-title">Key Concepts</span>
+      <span style="font-size:9px;color:var(--txs)">σ = My/I &nbsp;|&nbsp; W₁↓ W₂↑ = Vertical &nbsp;|&nbsp; H₁→ H₂← = Lateral</span>
+    </div>
+    <div class="concepts-body">
+
+      <!-- Col 1: Beam Anatomy & Moment -->
+      <div class="tile">
+        <div class="tile-hdr">🔩 Beam Anatomy</div>
+        <div class="rule-box" style="background:linear-gradient(135deg,#F3E5F5,#EEF0FF);border-color:#D7AEED">
+          <div class="rule-main" style="margin-bottom:4px">
+            <strong style="color:#7B1FA2">Simply Supported Beam</strong> — pinned at both ends, free to rotate but not translate.
+          </div>
+          <div style="font-size:8.5px;color:var(--txm);line-height:1.6">
+            📐 <strong>Cross-section</strong> is rectangular (width b × height h)<br>
+            📏 <strong>Neutral Axis</strong> passes through centroid at h/2<br>
+            📊 <strong>y_max</strong> = h/2 → maximum bending stress at top & bottom fibres<br>
+            🔁 <strong>I</strong> = bh³/12 for a rectangular section
+          </div>
+        </div>
+        <div class="active-arrow-box">Active load: <span id="active-arrow">–</span></div>
+      </div>
+
+      <!-- Col 2: Real-World Applications -->
+      <div class="tile">
+        <div class="tile-hdr">🌍 Real-World Applications</div>
+        <div class="stress-list">
+          <div class="stress-row">
+            <div class="stress-icon">🏗️</div>
+            <div class="stress-text"><strong>Steel I-Beams:</strong> Flanges carry most bending stress (far from NA); web carries shear.</div>
+          </div>
+          <div class="stress-row">
+            <div class="stress-icon">🌉</div>
+            <div class="stress-text"><strong>Bridge Girders:</strong> Bottom chord in tension under traffic loads; top chord compressed.</div>
+          </div>
+          <div class="stress-row">
+            <div class="stress-icon">🏢</div>
+            <div class="stress-text"><strong>Floor Beams:</strong> Slab load → sagging; bottom steel reinforcement resists tension.</div>
+          </div>
+          <div class="stress-row">
+            <div class="stress-icon">✈️</div>
+            <div class="stress-text"><strong>Aircraft Wings:</strong> Lift causes upward bending → top skin in compression, bottom in tension.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Col 3: Stress Types + Sign Convention -->
+      <div class="tile">
+        <div class="tile-hdr">⚡ Stress Types</div>
+        <div class="stress-list">
+          <div class="stress-row">
+            <div class="stress-icon">🔵</div>
+            <div class="stress-text"><strong>Compression:</strong> Fibres shorten. On the concave (loaded) side. Max at extreme fibre.</div>
+          </div>
+          <div class="stress-row">
+            <div class="stress-icon">🔴</div>
+            <div class="stress-text"><strong>Tension:</strong> Fibres elongate. On the convex (opposite) side.</div>
+          </div>
+          <div class="stress-row">
+            <div class="stress-icon">🟢</div>
+            <div class="stress-text"><strong>Neutral Axis:</strong> σ = 0. At centroid of cross-section.</div>
+          </div>
+        </div>
+        <div class="sign-box" style="margin-top:6px">
+          <strong>Sagging (↓ load):</strong> Top = Comp, Bottom = Tens<br>
+          <strong>Hogging (↑ load):</strong> Top = Tens, Bottom = Comp
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ══ PANEL 3: QUIZ ══ -->
+  <div class="panel quiz-panel">
+    <div class="panel-hdr">
+      <span class="panel-title">Challenge</span>
+      <div class="score-badge" id="sc2" style="background:var(--bg);border:1px solid var(--border);color:var(--ac);padding:2px 10px;border-radius:12px;font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:700">0 / 0</div>
+    </div>
+
+    <div class="quiz-body">
+      <!-- Question -->
+      <div class="q-section" id="q-section">
+        <div class="q-label">Question</div>
+        <div class="q-text" id="q-text">Loading…</div>
+      </div>
+
+      <!-- Choices — compact horizontal rows -->
+      <div class="choices">
+        <button class="choice-btn" id="bA" onclick="pick('A')">
+          <div class="ch-emoji">⬇️</div>
+          <div><div class="ch-name">Load W₁</div><div class="ch-desc">Vertical downward</div><div class="ch-badge badge-v">↓ Vertical</div></div>
+        </button>
+        <button class="choice-btn" id="bB" onclick="pick('B')">
+          <div class="ch-emoji">⬆️</div>
+          <div><div class="ch-name">Load W₂</div><div class="ch-desc">Vertical upward</div><div class="ch-badge badge-v">↑ Vertical</div></div>
+        </button>
+        <button class="choice-btn" id="bC" onclick="pick('C')">
+          <div class="ch-emoji">➡️</div>
+          <div><div class="ch-name">Load H₁</div><div class="ch-desc">Lateral → inward</div><div class="ch-badge badge-l">→ Lateral</div></div>
+        </button>
+        <button class="choice-btn" id="bD" onclick="pick('D')">
+          <div class="ch-emoji">⬅️</div>
+          <div><div class="ch-name">Load H₂</div><div class="ch-desc">Lateral ← inward</div><div class="ch-badge badge-l">← Lateral</div></div>
+        </button>
+      </div>
+
+      <!-- Result + Explanation -->
+      <div class="result-bar" id="result-bar">
+        <div class="result-icon" id="result-icon"></div>
+        <div class="result-text" id="result-text"></div>
+      </div>
+      <div class="expl" id="expl"><strong>📖 Explanation:</strong> <span id="expl-text"></span></div>
+      <button class="next-btn" id="btn-next" onclick="nextQ()">↻ Next Question</button>
+
+      <!-- ── PERFORMANCE STATS (fills remaining space) ── -->
+      <div class="stats-box">
+        <div class="stats-hdr">📊 Session Performance</div>
+        <div class="stats-grid">
+          <div class="stat-card stat-total">
+            <div class="stat-val" id="stat-total">0</div>
+            <div class="stat-lbl">Attempted</div>
+          </div>
+          <div class="stat-card stat-correct">
+            <div class="stat-val" id="stat-correct">0</div>
+            <div class="stat-lbl">Correct</div>
+          </div>
+          <div class="stat-card stat-wrong">
+            <div class="stat-val" id="stat-wrong">0</div>
+            <div class="stat-lbl">Incorrect</div>
+          </div>
+          <div class="stat-card stat-acc">
+            <div class="stat-val" id="stat-acc">–</div>
+            <div class="stat-lbl">Accuracy</div>
+          </div>
+        </div>
+        <!-- progress bar -->
+        <div class="acc-bar-wrap">
+          <div class="acc-bar-track">
+            <div class="acc-bar-fill" id="acc-bar-fill" style="width:0%"></div>
+          </div>
+          <span class="acc-bar-label" id="acc-bar-label">Answer a question to see progress</span>
+        </div>
+        <!-- streak & hint button — each 50% width, full height -->
+        <div class="stats-bottom">
+          <div class="streak-box">
+            <span class="streak-icon" id="streak-icon">🔥</span>
+            <span class="streak-text" id="streak-text">Streak: 0</span>
+          </div>
+          <div class="hint-action-wrap">
+            <!-- normal hint button -->
+            <button class="hint-action-btn" id="hint-action-btn" onclick="triggerHint()">
+              <span class="hab-icon">💡</span>
+              <span class="hab-label">Get a Hint</span>
+              <span class="hab-count" id="hab-count">(0 / 3)</span>
+            </button>
+            <!-- hint text overlay (auto-hides) -->
+            <div class="hint-overlay" id="hint-overlay">
+              <div class="hint-overlay-badge" id="hint-overlay-badge">Hint 1 / 3</div>
+              <div class="hint-overlay-txt" id="hint-overlay-txt"></div>
+            </div>
+          </div>
+        </div>
+      </div><!-- end stats-box -->
+    </div><!-- end quiz-body -->
+  </div><!-- end quiz-panel -->
+
+  <!-- ══ PANEL 4: QUICK REFERENCE ══ -->
+  <div class="panel info-panel">
+    <div class="panel-hdr">
+      <span class="panel-title">📋 Quick Reference</span>
+      <span style="font-size:8px;color:var(--txs)">Key facts for solving questions</span>
+    </div>
+    <div class="info-panel-body">
+
+      <!-- Card 1: Stress formula -->
+      <div class="info-card blue">
+        <div class="ic-title blue">🔢 Formula</div>
+        <div class="ic-formula">σ = M · y / I</div>
+        <div class="ic-list">
+          <div class="ic-row"><strong>M</strong> = Bending moment (N·m)</div>
+          <div class="ic-row"><strong>y</strong> = Distance from Neutral Axis</div>
+          <div class="ic-row"><strong>I</strong> = Second moment of area (m⁴)</div>
+          <div class="ic-row" style="margin-top:2px;color:#1565C0">Max σ at extreme fibres (y = max)</div>
+        </div>
+      </div>
+
+      <!-- Card 2: Load → stress lookup -->
+      <div class="info-card green">
+        <div class="ic-title green">🎯 Load → Stress Map</div>
+        <div class="ic-list">
+          <div class="ic-badge-row">⬇️ W₁↓ → TOP <span class="ic-pill icp-c">COMP</span> BOT <span class="ic-pill icp-t">TENS</span></div>
+          <div class="ic-badge-row">⬆️ W₂↑ → BOT <span class="ic-pill icp-c">COMP</span> TOP <span class="ic-pill icp-t">TENS</span></div>
+          <div class="ic-badge-row">➡️ H₁→ → FRONT <span class="ic-pill icp-c">COMP</span> BACK <span class="ic-pill icp-t">TENS</span></div>
+          <div class="ic-badge-row">⬅️ H₂← → BACK <span class="ic-pill icp-c">COMP</span> FRONT <span class="ic-pill icp-t">TENS</span></div>
+          <div class="ic-row" style="margin-top:3px;color:#2E7D32;font-style:italic">Loaded face = Concave = Comp</div>
+        </div>
+      </div>
+
+      <!-- Card 3: Point faces — dynamic stress display -->
+      <div class="info-card amber">
+        <div class="ic-title amber">📍 Corner → Face &amp; Live Stress</div>
+        <div class="ic-list" id="pts-grid">
+          <!-- built by JS -->
+        </div>
+      </div>
+
+      <!-- Card 4: Solve strategy -->
+      <div class="info-card purple">
+        <div class="ic-title purple">🧠 Solve in 3 Steps</div>
+        <div class="ic-list">
+          <div class="ic-row"><strong>1.</strong> Identify which face the point is on (Top/Bot/Front/Back)</div>
+          <div class="ic-row"><strong>2.</strong> Apply load rule: loaded face = Compression, opposite = Tension</div>
+          <div class="ic-row"><strong>3.</strong> Match the arrow that produces that face stress</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</div><!-- end .app -->
+
+<script>
+/* ══════════════════════════════════════════════════
+   DATA
+══════════════════════════════════════════════════ */
+const CQ = [
+  {pt:'A',face:'TOP',   st:'compression',ca:'A',bd:'down', ex:'Load W₁ pushes DOWN. The TOP face is the concave (loaded) side → COMPRESSION. Point A is on TOP → COMPRESSION.'},
+  {pt:'B',face:'TOP',   st:'compression',ca:'A',bd:'down', ex:'Load W₁ pushes DOWN. TOP face = concave = COMPRESSION. Point B is on TOP → COMPRESSION.'},
+  {pt:'C',face:'BOTTOM',st:'tension',    ca:'A',bd:'down', ex:'Load W₁ pushes DOWN. TOP = compressed. BOTTOM = convex = TENSION. Point C is on BOTTOM → TENSION.'},
+  {pt:'D',face:'BOTTOM',st:'tension',    ca:'A',bd:'down', ex:'Load W₁ pushes DOWN. TOP = compressed. BOTTOM = convex = TENSION. Point D is on BOTTOM → TENSION.'},
+  {pt:'A',face:'TOP',   st:'tension',    ca:'B',bd:'up',   ex:'Load W₂ pushes UP. BOTTOM = concave = COMPRESSION. TOP = convex = TENSION. Point A is on TOP → TENSION.'},
+  {pt:'B',face:'TOP',   st:'tension',    ca:'B',bd:'up',   ex:'Load W₂ pushes UP. BOTTOM = concave = COMPRESSION. TOP = convex = TENSION. Point B is on TOP → TENSION.'},
+  {pt:'C',face:'BOTTOM',st:'compression',ca:'B',bd:'up',   ex:'Load W₂ pushes UP. BOTTOM = concave = COMPRESSION. Point C is on BOTTOM → COMPRESSION.'},
+  {pt:'D',face:'BOTTOM',st:'compression',ca:'B',bd:'up',   ex:'Load W₂ pushes UP. BOTTOM = concave = COMPRESSION. Point D is on BOTTOM → COMPRESSION.'},
+  {pt:'A',face:'FRONT', st:'compression',ca:'C',bd:'cLat', ex:'Load H₁ pushes FRONT inward. FRONT = concave = COMPRESSION. Point A is on FRONT → COMPRESSION.'},
+  {pt:'D',face:'FRONT', st:'compression',ca:'C',bd:'cLat', ex:'Load H₁ pushes FRONT inward. FRONT = concave = COMPRESSION. Point D is on FRONT → COMPRESSION.'},
+  {pt:'B',face:'BACK',  st:'tension',    ca:'C',bd:'cLat', ex:'Load H₁ pushes FRONT inward. BACK = convex = TENSION. Point B is on BACK → TENSION.'},
+  {pt:'C',face:'BACK',  st:'tension',    ca:'C',bd:'cLat', ex:'Load H₁ pushes FRONT inward. BACK = convex = TENSION. Point C is on BACK → TENSION.'},
+  {pt:'A',face:'FRONT', st:'tension',    ca:'D',bd:'dLat', ex:'Load H₂ pushes BACK inward. FRONT = convex = TENSION. Point A is on FRONT → TENSION.'},
+  {pt:'D',face:'FRONT', st:'tension',    ca:'D',bd:'dLat', ex:'Load H₂ pushes BACK inward. FRONT = convex = TENSION. Point D is on FRONT → TENSION.'},
+  {pt:'B',face:'BACK',  st:'compression',ca:'D',bd:'dLat', ex:'Load H₂ pushes BACK inward. BACK = concave = COMPRESSION. Point B is on BACK → COMPRESSION.'},
+  {pt:'C',face:'BACK',  st:'compression',ca:'D',bd:'dLat', ex:'Load H₂ pushes BACK inward. BACK = concave = COMPRESSION. Point C is on BACK → COMPRESSION.'},
+];
+
+const PT_META = {
+  A: { color:'#7B1FA2', bg:'#F5EEF9', border:'#D7AEED', faces:'Top + Front' },
+  B: { color:'#0097A7', bg:'#E0F7FA', border:'#80DEEA', faces:'Top + Back' },
+  C: { color:'#E65100', bg:'#FFF3E0', border:'#FFCC80', faces:'Bottom + Back' },
+  D: { color:'#2E7D32', bg:'#E8F5E9', border:'#A5D6A7', faces:'Bottom + Front' },
+};
+
+const STRESS_MAPS = {
+  down:  {A:'compression',B:'compression',C:'tension',    D:'tension'},
+  up:    {A:'tension',    B:'tension',    C:'compression',D:'compression'},
+  cLat:  {A:'compression',B:'tension',   C:'tension',    D:'compression'},
+  dLat:  {A:'tension',    B:'compression',C:'compression',D:'tension'},
+};
+
+const ARROW_NAMES = {
+  A:'Load W₁ (↓ Vertical)', B:'Load W₂ (↑ Vertical)',
+  C:'Load H₁ (→ Lateral)', D:'Load H₂ (← Lateral)'
+};
+
+const HINTS = {
+  down:  ['📌 Locate: A & B are on TOP; C & D are on BOTTOM.','📌 Rule: W₁↓ load → TOP is concave (compressed), BOTTOM is convex (tension).','📌 Match: Load W₁ pushes DOWN. Load W₂ pushes UP — choose which creates the required stress.'],
+  up:    ['📌 Locate: A & B are on TOP; C & D are on BOTTOM.','📌 Rule: W₂↑ load → BOTTOM is concave (compressed), TOP is convex (tension).','📌 Match: Load W₂ pushes UP. Load W₁ pushes DOWN — choose accordingly.'],
+  cLat:  ['📌 Locate: A & D are on FRONT; B & C are on BACK.','📌 Rule: H₁→ load → FRONT is concave (compressed), BACK is convex (tension).','📌 Match: Load H₁ pushes FRONT inward (→). Load H₂ pushes BACK inward (←).'],
+  dLat:  ['📌 Locate: A & D are on FRONT; B & C are on BACK.','📌 Rule: H₂← load → BACK is concave (compressed), FRONT is convex (tension).','📌 Match: Load H₂ pushes BACK inward (←). Load H₁ pushes FRONT inward (→).'],
+};
+
+/* ══════════════════════════════════════════════════
+   STATE
+══════════════════════════════════════════════════ */
+let W, H, rafId, animT = 0, phase = 'observe';
+let bendDir = '', correctArrow = '', targetPt = '', targetStress = '', targetFace = '';
+let totalQ = 0, correctQ = 0;
+let shuffled = [], qi = 0, hintIdx = 0;
+
+const cvEl = document.getElementById('cv');
+const ctx = cvEl.getContext('2d');
+const wrap = document.getElementById('cv-wrap');
+
+/* ══════════════════════════════════════════════════
+   QUESTION BLINK EFFECT
+══════════════════════════════════════════════════ */
+let blinkTimer = null;
+
+function triggerQuestionBlink() {
+  const qSection = document.getElementById('q-section');
+  if (!qSection) return;
+
+  // Remove any existing classes first (reset)
+  qSection.classList.remove('blinking', 'highlighted');
+
+  // Force reflow to restart animation
+  void qSection.offsetWidth;
+
+  // Start blinking (3 pulses × ~1s each = ~3s)
+  qSection.classList.add('blinking');
+
+  // After animation ends, keep a subtle persistent highlight
+  if (blinkTimer) clearTimeout(blinkTimer);
+  blinkTimer = setTimeout(() => {
+    qSection.classList.remove('blinking');
+    qSection.classList.add('highlighted');
+  }, 3100); // slightly after 3 blink cycles
+}
+
+function clearQuestionHighlight() {
+  const qSection = document.getElementById('q-section');
+  if (!qSection) return;
+  if (blinkTimer) { clearTimeout(blinkTimer); blinkTimer = null; }
+  qSection.classList.remove('blinking', 'highlighted');
+}
+
+/* ══════════════════════════════════════════════════
+   FACE-REFERENCE BUILDER
+══════════════════════════════════════════════════ */
+function buildPtsGrid(activeStress) {
+  const grid = document.getElementById('pts-grid');
+  grid.innerHTML = '';
+  ['A','B','C','D'].forEach(nm => {
+    const m = PT_META[nm];
+    const div = document.createElement('div');
+    div.className = 'ic-row';
+    let stressHtml = '';
+    if (activeStress) {
+      const s = activeStress[nm];
+      const cls = s === 'compression' ? 'icp-c' : s === 'tension' ? 'icp-t' : '';
+      const lbl = s === 'compression' ? 'COMP' : s === 'tension' ? 'TENS' : '';
+      if (lbl) stressHtml = ` <span class="ic-pill ${cls}">${lbl}</span>`;
+    }
+    div.innerHTML = `<div class="ic-dot" style="background:${m.color}"></div><strong style="color:${m.color}">${nm}</strong> = ${m.faces}${stressHtml}`;
+    grid.appendChild(div);
+  });
+}
+
+/* ══════════════════════════════════════════════════
+   CANVAS / BEAM DRAWING
+══════════════════════════════════════════════════ */
+const C30 = Math.cos(Math.PI / 6);
+const S30 = Math.sin(Math.PI / 6);
+
+function iso(x, y, z, cx, cy) {
+  return { sx: cx + (x - z) * C30, sy: cy - y + (x + z) * S30 };
+}
+function cl(a, b, c) { return Math.max(a, Math.min(c, b)); }
+
+function resize() {
+  const r = wrap.getBoundingClientRect();
+  W = Math.max(r.width || 500, 200);
+  H = Math.max(r.height || 300, 150);
+  cvEl.width = W; cvEl.height = H;
+  draw();
+}
+new ResizeObserver(resize).observe(wrap);
+
+function getDims() {
+  const pad = 70;
+  const bw = (W - pad * 2) / (8 * C30);
+  const bh = (H - pad * 2) / (2 * (1 + 4 * S30));
+  const BH = Math.min(bw, bh) * 0.85;
+  return { L: BH * 3.2, BH, D: BH * 0.95 };
+}
+
+function getCenter() { return { cx: W * 0.5, cy: H * 0.46 }; }
+
+function sag(t, bd, amt) {
+  const s = amt * 4 * t * (1 - t);
+  if (bd === 'down') return { dy: -s, dz: 0 };
+  if (bd === 'up')   return { dy: +s, dz: 0 };
+  if (bd === 'cLat') return { dy: 0, dz: -s };
+  if (bd === 'dLat') return { dy: 0, dz: +s };
+  return { dy: 0, dz: 0 };
+}
+
+/* Lighting */
+const LT = { x: -0.4, y: 1.5, z: 0.9 };
+const lm = Math.hypot(LT.x, LT.y, LT.z);
+LT.x /= lm; LT.y /= lm; LT.z /= lm;
+
+const NORMALS = {
+  top:    {x:0,y:1,z:0}, bottom:{x:0,y:-1,z:0},
+  front:  {x:0,y:0,z:1}, back:  {x:0,y:0,z:-1},
+  left:   {x:-1,y:0,z:0},right: {x:1,y:0,z:0},
+};
+
+function dot3(a, b) { return a.x*b.x + a.y*b.y + a.z*b.z; }
+
+const STEEL = {
+  top:    { r:195, g:208, b:225 },
+  front:  { r:170, g:185, b:205 },
+  bottom: { r:120, g:138, b:158 },
+  back:   { r:138, g:155, b:175 },
+  left:   { r:180, g:196, b:215 },
+  right:  { r:155, g:172, b:192 },
+};
+
+const FACE_STRESS = {
+  down:  { top:'comp', bottom:'tens', front:'neu', back:'neu' },
+  up:    { top:'tens', bottom:'comp', front:'neu', back:'neu' },
+  cLat:  { top:'neu',  bottom:'neu',  front:'comp', back:'tens' },
+  dLat:  { top:'neu',  bottom:'neu',  front:'tens', back:'comp' },
+};
+const COMP_RGB = { r:25, g:75, b:210 };
+const TENS_RGB = { r:215, g:35, b:35 };
+
+function shadeface(fk, blend, amt, extraDark) {
+  const n = NORMALS[fk];
+  const diff = Math.max(0, dot3(n, LT));
+  const amb = 0.30;
+  const spec = Math.pow(Math.max(0, diff), 16) * 0.4;
+  const lit = (amb + diff * 0.65 + spec) * (extraDark || 1);
+  const s = STEEL[fk];
+  let r, g, b;
+  if (blend === 'comp') {
+    r = cl(0, (s.r * 0.3 + COMP_RGB.r * 0.7) * lit * amt + s.r * lit * (1-amt), 255);
+    g = cl(0, (s.g * 0.3 + COMP_RGB.g * 0.7) * lit * amt + s.g * lit * (1-amt), 255);
+    b = cl(0, (s.b * 0.3 + COMP_RGB.b * 0.7) * lit * amt + s.b * lit * (1-amt), 255);
+  } else if (blend === 'tens') {
+    r = cl(0, (s.r * 0.3 + TENS_RGB.r * 0.7) * lit * amt + s.r * lit * (1-amt), 255);
+    g = cl(0, (s.g * 0.3 + TENS_RGB.g * 0.7) * lit * amt + s.g * lit * (1-amt), 255);
+    b = cl(0, (s.b * 0.3 + TENS_RGB.b * 0.7) * lit * amt + s.b * lit * (1-amt), 255);
+  } else {
+    r = cl(0, s.r * lit, 255);
+    g = cl(0, s.g * lit, 255);
+    b = cl(0, s.b * lit, 255);
+  }
+  return `rgb(${Math.round(r)},${Math.round(g)},${Math.round(b)})`;
+}
+
+function polyFill(pts, col) {
+  ctx.beginPath();
+  ctx.moveTo(pts[0].sx, pts[0].sy);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].sx, pts[i].sy);
+  ctx.closePath();
+  ctx.fillStyle = col; ctx.fill();
+}
+
+function polyStroke(pts, col, lw) {
+  ctx.beginPath();
+  ctx.moveTo(pts[0].sx, pts[0].sy);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].sx, pts[i].sy);
+  ctx.closePath();
+  ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.stroke();
+}
+
+function drawBeam(cx, cy, bd, bendAmt, showStress) {
+  const { L, BH, D } = getDims();
+  const SEGS = 28, x0 = -L, x1 = L;
+  const sa = (showStress && bd) ? Math.min(1, bendAmt / (BH * 0.44) * 1.2) : 0;
+
+  function P(xw, yb, zb, t) {
+    const sp = sag(t, bd, bendAmt);
+    return iso(xw, yb + sp.dy, zb + sp.dz, cx, cy);
+  }
+
+  function band(yA,zA,yB,zB,yC,zC,yD,zD, fk) {
+    for (let i = 0; i < SEGS; i++) {
+      const t0=i/SEGS, t1=(i+1)/SEGS;
+      const xa=x0+(x1-x0)*t0, xb=x0+(x1-x0)*t1;
+      const pts = [P(xa,yA,zA,t0),P(xb,yA,zA,t1),P(xb,yB,zB,t1),P(xa,yB,zB,t0)];
+      const fs = bd ? (FACE_STRESS[bd] || {}) : {};
+      const fstress = fs[fk] || 'neu';
+      const col = shadeface(fk, fstress, sa * 0.88);
+      polyFill(pts, col);
+      polyStroke(pts, 'rgba(30,50,80,0.18)', 0.55);
+      if (fk === 'top' || fk === 'front') {
+        try {
+          const g = ctx.createLinearGradient(pts[0].sx,pts[0].sy,pts[1].sx,pts[1].sy);
+          g.addColorStop(0,'rgba(255,255,255,0)');
+          g.addColorStop(0.5,'rgba(255,255,255,0.11)');
+          g.addColorStop(1,'rgba(255,255,255,0)');
+          ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p.sx,p.sy):ctx.moveTo(p.sx,p.sy));ctx.closePath();ctx.fillStyle=g;ctx.fill();
+        } catch(e){}
+      }
+    }
+  }
+
+  band(+BH,-D, -BH,-D, -BH,-D, +BH,-D, 'back');
+  band(-BH,-D, -BH,+D, -BH,+D, -BH,-D, 'bottom');
+  band(+BH,+D, -BH,+D, -BH,+D, +BH,+D, 'front');
+  band(+BH,-D, +BH,+D, +BH,+D, +BH,-D, 'top');
+
+  [[+BH,+D],[+BH,-D],[-BH,-D],[-BH,+D]].forEach(([ey,ez]) => {
+    ctx.beginPath();
+    for (let i=0; i<=SEGS; i++) {
+      const t=i/SEGS, xw=x0+(x1-x0)*t, sp=sag(t,bd,bendAmt), p=iso(xw,ey+sp.dy,ez+sp.dz,cx,cy);
+      i===0?ctx.moveTo(p.sx,p.sy):ctx.lineTo(p.sx,p.sy);
+    }
+    ctx.strokeStyle='rgba(20,40,70,0.30)'; ctx.lineWidth=1.5; ctx.stroke();
+  });
+
+  [0, 1].forEach(side => {
+    const t = side, xw = side === 0 ? x0 : x1;
+    const sp = sag(t, bd, bendAmt);
+    const capPts = [
+      iso(xw, +BH+sp.dy, +D+sp.dz, cx,cy), iso(xw, +BH+sp.dy, -D+sp.dz, cx,cy),
+      iso(xw, -BH+sp.dy, -D+sp.dz, cx,cy), iso(xw, -BH+sp.dy, +D+sp.dz, cx,cy),
+    ];
+    const fk = side === 0 ? 'left' : 'right';
+    const fs = bd ? (FACE_STRESS[bd] || {}) : {};
+    const capCol = shadeface(fk, fs[fk]||'neu', sa * 0.6, side === 1 ? 0.88 : 1);
+    polyFill(capPts, capCol);
+
+    if (showStress && bd && sa > 0.05 && side === 0) {
+      const isVert = bd === 'down' || bd === 'up';
+      const topY = Math.min(...capPts.map(p=>p.sy));
+      const botY = Math.max(...capPts.map(p=>p.sy));
+      const leftX = Math.min(...capPts.map(p=>p.sx));
+      const rightX = Math.max(...capPts.map(p=>p.sx));
+      try {
+        let g;
+        const compColor = `rgba(25,75,210,${sa*0.75})`;
+        const tensColor  = `rgba(215,35,35,${sa*0.75})`;
+        const neuColor   = `rgba(46,125,50,0.22)`;
+        if (isVert) {
+          const compTop = bd === 'down';
+          g = ctx.createLinearGradient(0, topY, 0, botY);
+          g.addColorStop(0, compTop ? compColor : tensColor);
+          g.addColorStop(0.47, neuColor); g.addColorStop(0.53, neuColor);
+          g.addColorStop(1, compTop ? tensColor : compColor);
+        } else {
+          const compFront = bd === 'cLat';
+          g = ctx.createLinearGradient(leftX, 0, rightX, 0);
+          g.addColorStop(0, compFront ? tensColor : compColor);
+          g.addColorStop(0.47, neuColor); g.addColorStop(0.53, neuColor);
+          g.addColorStop(1, compFront ? compColor : tensColor);
+        }
+        ctx.beginPath(); capPts.forEach((p,i)=>i?ctx.lineTo(p.sx,p.sy):ctx.moveTo(p.sx,p.sy)); ctx.closePath();
+        ctx.fillStyle = g; ctx.fill();
+        if (isVert) {
+          const na1 = iso(xw, 0+sp.dy, +D+sp.dz, cx,cy);
+          const na2 = iso(xw, 0+sp.dy, -D+sp.dz, cx,cy);
+          ctx.beginPath(); ctx.moveTo(na1.sx,na1.sy); ctx.lineTo(na2.sx,na2.sy);
+        } else {
+          const na1 = iso(xw, +BH+sp.dy, sp.dz, cx,cy);
+          const na2 = iso(xw, -BH+sp.dy, sp.dz, cx,cy);
+          ctx.beginPath(); ctx.moveTo(na1.sx,na1.sy); ctx.lineTo(na2.sx,na2.sy);
+        }
+        ctx.strokeStyle='rgba(46,125,50,0.9)'; ctx.lineWidth=2; ctx.setLineDash([5,4]); ctx.stroke(); ctx.setLineDash([]);
+      } catch(e){}
+    }
+
+    polyStroke(capPts, 'rgba(20,45,85,0.35)', 1.4);
+    if (side === 0) {
+      ctx.beginPath(); ctx.moveTo(capPts[0].sx,capPts[0].sy); ctx.lineTo(capPts[1].sx,capPts[1].sy);
+      ctx.strokeStyle='rgba(255,255,255,0.4)'; ctx.lineWidth=1.3; ctx.stroke();
+    }
+  });
+
+  if (showStress && bd) {
+    ctx.beginPath(); ctx.setLineDash([9,6]);
+    ctx.strokeStyle='rgba(46,125,50,0.80)'; ctx.lineWidth=2;
+    for (let i=0; i<=SEGS; i++) {
+      const t=i/SEGS, xw=x0+(x1-x0)*t, sp=sag(t,bd,bendAmt), p=iso(xw,sp.dy,sp.dz,cx,cy);
+      i===0?ctx.moveTo(p.sx,p.sy):ctx.lineTo(p.sx,p.sy);
+    }
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+}
+
+function drawSupports(cx, cy, bd, bendAmt) {
+  const { L, BH, D } = getDims();
+  const pw = Math.max(12, D * 0.55), ph = Math.max(10, BH * 0.38);
+  [[-L,0],[L,1]].forEach(([xw, t]) => {
+    const sp = sag(t, bd, bendAmt);
+    const base = iso(xw, -BH + sp.dy, sp.dz, cx, cy);
+    const bx = base.sx, by = base.sy, ph2 = ph * 0.5;
+    ctx.beginPath();
+    ctx.moveTo(bx-pw, by); ctx.lineTo(bx+pw, by);
+    ctx.lineTo(bx+pw+ph2*0.4, by+ph2*0.3); ctx.lineTo(bx-pw+ph2*0.4, by+ph2*0.3);
+    ctx.closePath();
+    const tg = ctx.createLinearGradient(bx-pw, by, bx+pw, by);
+    tg.addColorStop(0,'#9AABB8'); tg.addColorStop(1,'#C0D0DC');
+    ctx.fillStyle = tg; ctx.fill(); ctx.strokeStyle='rgba(20,45,80,.25)'; ctx.lineWidth=0.7; ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(bx-pw, by); ctx.lineTo(bx+pw, by);
+    ctx.lineTo(bx+pw, by+ph); ctx.lineTo(bx-pw, by+ph); ctx.closePath();
+    const fg = ctx.createLinearGradient(bx, by, bx, by+ph);
+    fg.addColorStop(0,'#788A98'); fg.addColorStop(1,'#566070');
+    ctx.fillStyle = fg; ctx.fill(); ctx.strokeStyle='rgba(15,30,55,.25)'; ctx.lineWidth=0.7; ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(bx+pw, by); ctx.lineTo(bx+pw+ph2*0.4, by+ph2*0.3);
+    ctx.lineTo(bx+pw+ph2*0.4, by+ph+ph2*0.3); ctx.lineTo(bx+pw, by+ph); ctx.closePath();
+    ctx.fillStyle='#48586A'; ctx.fill();
+    const pr = Math.max(4, pw*0.22);
+    const pg = ctx.createRadialGradient(bx-pr*.3, by-pr*.3, pr*.1, bx, by, pr);
+    pg.addColorStop(0,'#D8E5EF'); pg.addColorStop(.6,'#8090A0'); pg.addColorStop(1,'#445060');
+    ctx.beginPath(); ctx.arc(bx, by, pr, 0, Math.PI*2);
+    ctx.fillStyle=pg; ctx.fill(); ctx.strokeStyle='rgba(15,35,65,.45)'; ctx.lineWidth=1; ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(bx-pw-3, by+ph); ctx.lineTo(bx+pw+ph2*0.4+3, by+ph+ph2*0.3);
+    ctx.strokeStyle='rgba(20,45,75,.5)'; ctx.lineWidth=2.5; ctx.stroke();
+  });
+}
+
+function drawCornerLabels(cx, cy, bd, bendAmt, stressMap) {
+  const { L, BH, D } = getDims();
+  const sp = sag(0, bd, bendAmt);
+  const pts = {
+    A: iso(-L, +BH+sp.dy, +D+sp.dz, cx,cy),
+    B: iso(-L, +BH+sp.dy, -D+sp.dz, cx,cy),
+    C: iso(-L, -BH+sp.dy, -D+sp.dz, cx,cy),
+    D: iso(-L, -BH+sp.dy, +D+sp.dz, cx,cy),
+  };
+  const STRESS_FILL = { compression:'#1565C0', tension:'#C62828' };
+  const fsize = cl(9, Math.round(BH * 0.30), 13);
+
+  Object.entries(pts).forEach(([nm, p]) => {
+    const meta = PT_META[nm];
+    const fill = stressMap ? (STRESS_FILL[stressMap[nm]] || '#fff') : '#fff';
+    const r = cl(7, Math.round(BH * 0.28), 12);
+
+    ctx.save();
+    ctx.shadowColor = meta.color + 'AA'; ctx.shadowBlur = 10;
+    ctx.beginPath(); ctx.arc(p.sx, p.sy, r+3.5, 0, Math.PI*2);
+    ctx.fillStyle = meta.color; ctx.fill();
+    ctx.restore();
+
+    ctx.beginPath(); ctx.arc(p.sx, p.sy, r, 0, Math.PI*2);
+    ctx.fillStyle = fill; ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.12)'; ctx.lineWidth=0.8; ctx.stroke();
+
+    ctx.font = `bold ${fsize}px Inter,sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 3.5;
+    ctx.strokeText(nm, p.sx, p.sy - r - 4);
+    ctx.fillStyle = meta.color;
+    ctx.fillText(nm, p.sx, p.sy - r - 4);
+    ctx.textBaseline = 'alphabetic';
+  });
+}
+
+function drawArrows(cx, cy, bd, bendAmt, t) {
+  const { BH, D } = getDims();
+  const bob = Math.sin(t * 0.07) * 3.5;
+  const sp = sag(0.5, bd, bendAmt);
+  const GAP = 14, ARR = Math.max(22, BH * 0.46);
+
+  function arrow(x1,y1,z1, x2,y2,z2, col, label, isActive) {
+    const from = iso(x1,y1,z1, cx,cy);
+    const to   = iso(x2,y2,z2, cx,cy);
+    const ang  = Math.atan2(to.sy-from.sy, to.sx-from.sx);
+    const HL = 13, lw = isActive ? 4 : 2.2;
+
+    ctx.save();
+    if (isActive) { ctx.shadowColor = col; ctx.shadowBlur = 18; }
+    ctx.beginPath();
+    ctx.moveTo(from.sx, from.sy);
+    ctx.lineTo(to.sx - Math.cos(ang)*HL, to.sy - Math.sin(ang)*HL);
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(to.sx, to.sy);
+    ctx.lineTo(to.sx - HL*Math.cos(ang-Math.PI/7), to.sy - HL*Math.sin(ang-Math.PI/7));
+    ctx.lineTo(to.sx - HL*Math.cos(ang+Math.PI/7), to.sy - HL*Math.sin(ang+Math.PI/7));
+    ctx.closePath(); ctx.fillStyle=col; ctx.fill();
+    ctx.shadowBlur = 0;
+    const lx = (from.sx+to.sx)/2, ly = (from.sy+to.sy)/2 - 10;
+    const fs = cl(9, 11, 13);
+    ctx.font = `bold ${fs}px Inter,sans-serif`;
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.strokeStyle='rgba(255,255,255,0.9)'; ctx.lineWidth=3.5;
+    ctx.strokeText(label, lx, ly);
+    ctx.fillStyle = '#1A1E2E'; ctx.fillText(label, lx, ly);
+    ctx.restore();
+  }
+
+  const yA = BH+GAP+ARR+bob, yA2 = BH+GAP+bob;
+  const yB = -(BH+GAP+ARR+bob), yB2 = -(BH+GAP+bob);
+  const zC = D+GAP+ARR+bob*.4, zC2 = D+GAP+bob*.4;
+  const zD = -(D+GAP+ARR+bob*.4), zD2 = -(D+GAP+bob*.4);
+
+  if (!bd||bd==='down') arrow(0,yA,sp.dz, 0,yA2,sp.dz, '#E6B800','W₁↓', bd==='down');
+  if (!bd||bd==='up')   arrow(0,yB,sp.dz, 0,yB2,sp.dz, '#E6B800','W₂↑', bd==='up');
+  if (!bd||bd==='cLat') arrow(0,sp.dy,zC, 0,sp.dy,zC2, '#FF6D00','H₁→', bd==='cLat');
+  if (!bd||bd==='dLat') arrow(0,sp.dy,zD, 0,sp.dy,zD2, '#FF6D00','H₂←', bd==='dLat');
+}
+
+function drawFaceStressLabels(cx, cy, bd, bendAmt) {
+  if (!bd || bendAmt < 5) return;
+  const maxB = getDims().BH * 0.44;
+  const alpha = Math.min(1, (bendAmt - 5) / (maxB * 0.8));
+  if (alpha < 0.05) return;
+  ctx.globalAlpha = alpha;
+  const { BH, D } = getDims();
+  const sp = sag(0.5, bd, bendAmt);
+  const fsize = cl(8, Math.round(BH * 0.22), 11);
+  ctx.font = `bold ${fsize}px Inter,sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+
+  function lbl(text, col, sx, sy) {
+    ctx.strokeStyle='rgba(255,255,255,0.85)'; ctx.lineWidth=3;
+    ctx.strokeText(text,sx,sy); ctx.fillStyle=col; ctx.fillText(text,sx,sy);
+  }
+
+  if (bd==='down'||bd==='up') {
+    const cTop = bd==='down';
+    const tp = iso(0,+BH+sp.dy,sp.dz,cx,cy);
+    const bp = iso(0,-BH+sp.dy,sp.dz,cx,cy);
+    lbl('TOP:'+(cTop?'COMP':'TENS'), cTop?'#1565C0':'#C62828', tp.sx, tp.sy-14);
+    lbl('BOT:'+(cTop?'TENS':'COMP'), cTop?'#C62828':'#1565C0', bp.sx, bp.sy+14);
+  } else {
+    const cFront = bd==='cLat';
+    const fp = iso(0,sp.dy,+D+sp.dz,cx,cy);
+    const kp = iso(0,sp.dy,-D+sp.dz,cx,cy);
+    lbl('FRONT:'+(cFront?'COMP':'TENS'), cFront?'#1565C0':'#C62828', fp.sx, fp.sy+12);
+    lbl('BACK:'+(cFront?'TENS':'COMP'),  cFront?'#C62828':'#1565C0', kp.sx, kp.sy-12);
+  }
+  ctx.globalAlpha = 1; ctx.textBaseline = 'alphabetic';
+}
+
+function drawBackground() {
+  const bg = ctx.createLinearGradient(0,0,0,H);
+  bg.addColorStop(0,'#E5EEF8');
+  bg.addColorStop(1,'#D8E6F0');
+  ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
+
+  const { L, BH } = getDims();
+  const { cx, cy } = getCenter();
+  const gridR = L * 1.3, gsp = BH * 0.5;
+  ctx.save();
+  ctx.strokeStyle='rgba(100,140,200,0.08)'; ctx.lineWidth=1;
+  for (let x=-gridR; x<=gridR; x+=gsp) {
+    const a=iso(x,-BH,-gridR,cx,cy), b=iso(x,-BH,+gridR,cx,cy);
+    ctx.beginPath(); ctx.moveTo(a.sx,a.sy); ctx.lineTo(b.sx,b.sy); ctx.stroke();
+  }
+  for (let z=-gridR; z<=gridR; z+=gsp) {
+    const a=iso(-gridR,-BH,z,cx,cy), b=iso(+gridR,-BH,z,cx,cy);
+    ctx.beginPath(); ctx.moveTo(a.sx,a.sy); ctx.lineTo(b.sx,b.sy); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawGroundShadow(cx, cy) {
+  const { L, BH, D } = getDims();
+  const gp = iso(0,-BH,0,cx,cy);
+  const sw = (L+D)*C30*0.9, sh = (L+D)*S30*0.18;
+  const gr = ctx.createRadialGradient(cx,gp.sy+BH*.12,2, cx,gp.sy+BH*.12,sw);
+  gr.addColorStop(0,'rgba(50,90,150,0.14)'); gr.addColorStop(1,'rgba(50,90,150,0)');
+  ctx.save(); ctx.fillStyle=gr;
+  ctx.beginPath(); ctx.ellipse(cx,gp.sy+BH*.12, sw, sh, 0,0,Math.PI*2); ctx.fill();
+  ctx.restore();
+}
+
+function draw() {
+  if (!W||!H) return;
+  ctx.clearRect(0,0,W,H);
+  drawBackground();
+  const { BH } = getDims();
+  const { cx, cy } = getCenter();
+  const maxBend = BH * 0.44;
+  let bd=null, bendAmt=0, showStress=false;
+  if (phase==='answered') {
+    bd=bendDir; showStress=true;
+    bendAmt = maxBend * Math.min(1, animT / 55);
+  }
+  drawGroundShadow(cx, cy);
+  drawBeam(cx, cy, bd, bendAmt, showStress);
+  drawSupports(cx, cy, bd, bendAmt);
+  const sm = showStress ? STRESS_MAPS[bd] : null;
+  drawCornerLabels(cx, cy, bd, bendAmt, sm);
+  drawArrows(cx, cy, bd, bendAmt, animT);
+  if (showStress) drawFaceStressLabels(cx, cy, bd, bendAmt);
+}
+
+function startAnim() {
+  if (rafId) cancelAnimationFrame(rafId);
+  (function loop() { animT++; draw(); rafId=requestAnimationFrame(loop); })();
+}
+
+/* ══════════════════════════════════════════════════
+   QUIZ LOGIC
+══════════════════════════════════════════════════ */
+function shuffle(a) {
+  const b=[...a];
+  for (let i=b.length-1;i>0;i--) {
+    const j=Math.floor(Math.random()*(i+1));
+    [b[i],b[j]]=[b[j],b[i]];
+  }
+  return b;
+}
+
+let streak = 0, bestStreak = 0;
+
+function updateStats(ok) {
+  const wrong = totalQ - correctQ;
+  const acc = totalQ > 0 ? Math.round((correctQ / totalQ) * 100) : 0;
+
+  document.getElementById('stat-total').textContent   = totalQ;
+  document.getElementById('stat-correct').textContent = correctQ;
+  document.getElementById('stat-wrong').textContent   = wrong;
+  document.getElementById('stat-acc').textContent     = totalQ > 0 ? acc + '%' : '–';
+
+  const bar = document.getElementById('acc-bar-fill');
+  bar.style.width = acc + '%';
+  bar.style.background = acc >= 80 ? 'linear-gradient(90deg,#2E7D32,#43A047)'
+    : acc >= 50 ? 'linear-gradient(90deg,#1A73E8,#0097A7)'
+    : 'linear-gradient(90deg,#C62828,#E53935)';
+  document.getElementById('acc-bar-label').textContent =
+    totalQ > 0 ? `${correctQ} correct out of ${totalQ} — ${acc}% accuracy` : 'Answer a question to see progress';
+
+  if (ok) { streak++; bestStreak = Math.max(bestStreak, streak); }
+  else     { streak = 0; }
+  const streakEl = document.getElementById('streak-text');
+  const streakIco = document.getElementById('streak-icon');
+  streakEl.textContent = `Streak: ${streak}${bestStreak > 1 ? '  (Best: '+bestStreak+')' : ''}`;
+  streakIco.textContent = streak >= 5 ? '🔥🔥' : streak >= 3 ? '🔥' : streak >= 1 ? '⚡' : '💤';
+}
+
+function syncHintActionBtn() {
+  const cnt = document.getElementById('hab-count');
+  const btn = document.getElementById('hint-action-btn');
+  if (cnt) cnt.textContent = `(${hintIdx} / 3)`;
+  if (btn) btn.disabled = (hintIdx >= 3);
+}
+
+let hintOverlayTimer = null;
+
+function triggerHint() {
+  const hints = HINTS[bendDir] || [];
+  if (hintIdx >= hints.length) return;
+
+  const hintText = hints[hintIdx];
+  const hintNum = hintIdx + 1;
+  hintIdx++;
+
+  const hc = document.getElementById('hint-count');
+  if (hc) hc.textContent = `${hintIdx} / 3 used`;
+  syncHintActionBtn();
+
+  const overlay = document.getElementById('hint-overlay');
+  const txt = document.getElementById('hint-overlay-txt');
+  const badge = document.getElementById('hint-overlay-badge');
+  if (!overlay || !txt) return;
+  txt.textContent = hintText;
+  badge.textContent = `Hint ${hintNum} / 3`;
+  overlay.classList.add('show');
+
+  const btn = document.getElementById('hint-action-btn');
+  if (btn) btn.style.opacity = '0';
+
+  if (hintOverlayTimer) clearTimeout(hintOverlayTimer);
+  hintOverlayTimer = setTimeout(() => {
+    overlay.classList.remove('show');
+    if (btn && hintIdx < 3) btn.style.opacity = '';
+    else if (btn && hintIdx >= 3) { btn.style.opacity = ''; btn.disabled = true; }
+    hintOverlayTimer = null;
+  }, 4000);
+}
+
+function updateScore() {
+  const s=`${correctQ} / ${totalQ}`;
+  document.getElementById('sc').textContent=s;
+  document.getElementById('sc2').textContent=s;
+}
+
+function loadQ() {
+  if (qi >= shuffled.length) { shuffled=shuffle(CQ); qi=0; }
+  const q = shuffled[qi];
+  targetPt=q.pt; targetStress=q.st; targetFace=q.face;
+  bendDir=q.bd; correctArrow=q.ca;
+  hintIdx=0;
+
+  document.getElementById('q-text').innerHTML =
+    `Point <span class="q-pt">${q.pt}</span> is on the
+     <span class="q-face">${q.face} face</span>. Which arrow causes
+     <span class="q-stress ${q.st}">${q.st.toUpperCase()}</span>
+     at point <span class="q-pt">${q.pt}</span>?`;
+
+  // Reset hint overlay
+  const overlay = document.getElementById('hint-overlay');
+  if (overlay) overlay.classList.remove('show');
+  const hab = document.getElementById('hint-action-btn');
+  if (hab) { hab.style.opacity = ''; hab.disabled = false; }
+  if (hintOverlayTimer) { clearTimeout(hintOverlayTimer); hintOverlayTimer = null; }
+  syncHintActionBtn();
+
+  ['A','B','C','D'].forEach(k=>{
+    const b=document.getElementById('b'+k);
+    b.disabled=false; b.style.border='1.5px solid var(--border)';
+    b.style.background='var(--white)'; b.style.opacity='1';
+  });
+
+  document.getElementById('result-bar').className='result-bar';
+  document.getElementById('expl').className='expl';
+  document.getElementById('btn-next').className='next-btn';
+  document.getElementById('stress-strip').className='stress-strip';
+  document.getElementById('active-arrow').textContent='–';
+
+  phase='observe'; animT=0; setPhase('observe');
+  buildPtsGrid(null);
+  startAnim();
+
+  // Trigger the question blink highlight after a short delay
+  // so the new text is fully rendered first
+  setTimeout(triggerQuestionBlink, 80);
+}
+
+function pick(choice) {
+  // Stop the question highlight when user makes a choice
+  clearQuestionHighlight();
+
+  totalQ++;
+  const ok = choice === correctArrow;
+  if (ok) correctQ++;
+
+  ['A','B','C','D'].forEach(k=>{ document.getElementById('b'+k).disabled=true; });
+
+  const chosen = document.getElementById('b'+choice);
+  const correct = document.getElementById('b'+correctArrow);
+  chosen.style.border=ok?'2px solid #2E7D32':'2px solid #C62828';
+  chosen.style.background=ok?'#E8F5E9':'#FFEBEE';
+  if (!ok) { correct.style.border='2px solid var(--ac)'; correct.style.background='#EEF4FF'; }
+  ['A','B','C','D'].forEach(k=>{
+    if (k!==choice && k!==correctArrow) document.getElementById('b'+k).style.opacity='.3';
+  });
+
+  const q = shuffled[qi];
+  const rb = document.getElementById('result-bar');
+  if (ok) {
+    rb.className='result-bar show ok';
+    document.getElementById('result-icon').textContent='✅';
+    document.getElementById('result-text').innerHTML=`Correct! <strong>${ARROW_NAMES[choice]}</strong> causes <strong>${targetStress}</strong> at point <strong>${targetPt}</strong> (${targetFace} face).`;
+  } else {
+    rb.className='result-bar show no';
+    document.getElementById('result-icon').textContent='❌';
+    document.getElementById('result-text').innerHTML=`Incorrect. <strong>${ARROW_NAMES[correctArrow]}</strong> is correct — see explanation below.`;
+  }
+
+  document.getElementById('expl-text').textContent=q.ex;
+  document.getElementById('expl').className='expl show';
+  document.getElementById('btn-next').className='next-btn show';
+  document.getElementById('stress-strip').className='stress-strip show';
+  updateScore();
+  updateStats(ok);
+
+  const arLabel = ARROW_NAMES[bendDir];
+  document.getElementById('active-arrow').textContent = arLabel;
+
+  phase='answered'; animT=0; setPhase('result');
+  buildPtsGrid(STRESS_MAPS[bendDir]);
+  qi++;
+}
+
+function nextQ() { loadQ(); }
+
+function setPhase(p) {
+  document.getElementById('sd1').className='stepdot'+(p==='observe'?' active':' done');
+  document.getElementById('sd2').className='stepdot'+(p==='observe'?'':p==='result'?' done':' active');
+  document.getElementById('sd3').className='stepdot'+(p==='result'?' active':'');
+}
+
+/* ══════════════════════════════════════════════════
+   INIT
+══════════════════════════════════════════════════ */
+window.addEventListener('DOMContentLoaded', () => {
+  shuffled = shuffle(CQ);
+  buildPtsGrid(null);
+  resize();
+  loadQ();
+});
+window.addEventListener('resize', resize);
+</script>
+</body>
+</html>
