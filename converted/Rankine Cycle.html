@@ -1,12 +1,13 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Rankine Cycle</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<title>Rankine Cycle · Interactive Simulator</title>
 <link href="https://fonts.googleapis.com/css2?family=Google+Sans+Code:wght@400;500;600&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.11.4/gsap.min.js"></script>
 <style>
 /* labs-tokens.css */
 /* Labs Simulations — generated from tokens.json (light and dark page themes) */
@@ -1256,179 +1257,271 @@ tr[class*="lab-group-"] > td:first-child, li[class*="lab-group-"] { box-shadow: 
 </style>
 <style>
 /* ---------- This simulation: Rankine cycle ---------- */
-:root { color-scheme: light; box-sizing: border-box; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
-html { scroll-padding-top: env(safe-area-inset-top, 0px); background: var(--canvas); }
-body { margin: 0; background: var(--canvas); }
-.stage-gl { position: absolute; inset: 0; overflow: hidden; }
-.stage-gl canvas { display: block; width: 100%; height: 100%; }
-.gl-fallback { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; padding: 24px; font: 400 14px/22px var(--font-sans); color: var(--stage-dim); }
-.lab-stage .lab-stage__legend, .lab-stage .lab-stage__tools, .lab-stage .lab-stage__caption, .lab-stage .lab-stage__status { z-index: 2; }
-.lab-stage__tools { display: flex; gap: 6px; }
-.lab-stage[tabindex] { outline: none; } .lab-stage[tabindex]:focus-visible { outline: 2px solid var(--purple); outline-offset: 3px; }
+:root { color-scheme: light; }
+body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+.brand-ico { width: 20px; height: 20px; margin-right: 8px; vertical-align: -3px; color: var(--purple); }
+#hdr .hchips { display: flex; gap: 6px; }
 
-/* flow overlay: projected pipes, direction arrows and moving particles drawn over the 3D plant */
+/* stage: the plant keeps at least the source's 1 : 0.56 shape, so the whole loop is always in view */
+#stage > .stage-body { container-type: size; }
+#stage > .stage-body > #cvWrap { inset: auto 0 auto 0 !important; top: 50% !important; bottom: auto !important; width: 100%; height: min(100cqh, 60cqw) !important; transform: translateY(-50%); overflow: hidden; }
+#threeCanvas { display: block; width: 100%; height: 100%; }
 #connSvg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 1; }
-#connSvg line { stroke-width: 1.5; stroke-dasharray: 4 3; opacity: .7; }
-#connSvg .pipe { fill: none; stroke-linecap: round; opacity: .4; }
+.vb.on { background: var(--yellow) !important; color: #17151d; }
+.lab-chip .fl-arr { color: var(--stage-dim); }
+.lab-hud .ln-title { align-self: center; margin-right: 4px; font: 600 9px/12px var(--font-sans); letter-spacing: .14em; text-transform: uppercase; color: var(--stage-dim); }
 
-/* component labels: plain haloed diagram text (never pills) — number key + name, live reading, change since the last move */
+/* component labels: haloed diagram text with an inline step badge */
 .comp-lbl { position: absolute; z-index: 2; cursor: pointer; pointer-events: auto; padding: 2px 4px; border-radius: 8px; }
-.comp-lbl:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
-.cli { --halo: var(--stage); text-shadow: 0 0 2px var(--halo), 0 0 2px var(--halo), 0 0 3px var(--halo), 0 0 4px var(--halo); white-space: nowrap; }
+.comp-lbl .cli { white-space: nowrap; text-shadow: 0 0 2px var(--stage), 0 0 2px var(--stage), 0 0 3px var(--stage), 0 0 4px var(--stage), 0 0 6px var(--stage); }
 .cln-row { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
-.cln { font: 700 13px/18px var(--font-sans); color: var(--stage-ink); padding: 0 2px; border-radius: 3px; }
-.comp-lbl.sel .cln { background: var(--yellow); text-shadow: none; box-shadow: 0 0 0 1.5px var(--purple); }
-.cld { font: 500 11px/15px var(--font-code); color: var(--stage-ink); }
-.clc { font: 600 11px/15px var(--font-code); color: var(--stage-dim); }
-.clc.up, .clc.down { color: var(--purple-400); }
-.sbadge-inline { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; flex: none; background: var(--grp); color: var(--white); font: 700 11px/1 var(--font-sans); text-shadow: none; box-shadow: 0 0 0 2px var(--stage); }
+.cln { font: 700 13px/18px var(--font-sans); color: var(--stage-ink); padding: 0 4px; border-radius: 4px; }
+.comp-lbl.sel .cln { background: var(--yellow); color: #17151d; text-shadow: none; box-shadow: 0 0 0 1.5px var(--purple); }
+.comp-lbl:hover .cln { text-decoration: underline; text-underline-offset: 3px; }
+.cld { font: 600 11px/15px var(--font-code); color: var(--stage-ink); }
+.clc { display: inline-block; font: 600 11px/15px var(--font-code); }
+.clc.up { color: var(--tension-ink); } .clc.down { color: var(--compress-ink); } .clc.same { color: var(--stage-dim); }
+.sbadge-inline { display: inline-grid; place-items: center; width: 22px; height: 22px; flex: none; border-radius: 50%; color: var(--white); font: 700 13px/1 var(--font-sans); text-shadow: none; box-shadow: 0 0 0 2px var(--stage); }
 .sbadge-inline.pulse { animation: sbPulse 1.4s ease infinite; }
-@keyframes sbPulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.25); } }
-.click-ring { position: absolute; inset: -6px; border-radius: 10px; border: 2px solid var(--purple-400); pointer-events: none; animation: clickRing 1.6s ease infinite; display: none; }
-@keyframes clickRing { 0%,100% { opacity: .9; transform: scale(1); } 50% { opacity: .3; transform: scale(1.08); } }
-@media (max-width: 600px) { .cld, .clc { display: none; } .cln { font-size: 12px; } }
-@media (prefers-reduced-motion: reduce) { .sbadge-inline.pulse, .click-ring { animation: none; } }
+@keyframes sbPulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.3); } }
+.click-ring { position: absolute; inset: -6px; border-radius: 12px; border: 2.5px solid var(--purple-400); pointer-events: none; animation: clickRing 1.6s ease infinite; }
+@keyframes clickRing { 0%,100% { opacity: .9; transform: scale(1); } 50% { opacity: .3; transform: scale(1.12); } }
+
+/* what's happening now: a short-lived line above the legend */
+#stage > .stage-foot > #liveEvent { min-height: 0; justify-content: center; opacity: 0; transition: opacity .3s; pointer-events: none; }
+#stage > .stage-foot > #liveEvent.show { opacity: 1; }
+#liveEvent .lab-explain__text { font-weight: 600; }
+
+/* controls */
+#pressSlider { --p: var(--pct, 0%); }
+#sliderSection { border-radius: 12px; }
+#startBadge { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 8px 12px; border-radius: 12px; background: var(--yellow-200); color: var(--purple-900); font: 600 13px/18px var(--font-sans); cursor: pointer; animation: startBounce 1s ease infinite; }
+#startBadge.gone { display: none; }
+@keyframes startBounce { 0%,100% { transform: translateX(0); } 40% { transform: translateX(7px); } }
+.start-arrow { flex: none; width: 0; height: 0; border-top: 6px solid transparent; border-bottom: 6px solid transparent; border-left: 9px solid var(--purple); animation: startArrow .6s ease infinite alternate; }
+@keyframes startArrow { from { transform: translateX(0); } to { transform: translateX(5px); } }
+.elbl { font: 500 14px/20px var(--font-sans); color: var(--ink); }
+.eval { margin: 2px 0 8px; font: 500 32px/36px var(--font-sans); font-variant-numeric: tabular-nums; color: var(--purple); }
+.ebar-bg { height: 8px; border-radius: 4px; overflow: hidden; background: var(--well); }
+.ebar-fill { height: 100%; border-radius: 4px; background: var(--purple-400); transition: width .5s; }
+#effCalcBtn { width: 100%; }
 
 /* results cards */
-.calc { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
-.calc li { display: grid; gap: 2px; padding: 8px 10px; border-radius: 8px; background: var(--well); }
-.calc .k { font: 600 10px/14px var(--font-sans); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); }
-.calc code { font: 500 13px/20px var(--font-code); color: var(--ink); white-space: normal; }
-.calc code b { color: var(--purple); font-weight: 700; }
-.kv { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; margin: 0; font: 400 13px/20px var(--font-sans); }
-.kv dt { color: var(--ink-2); } .kv dd { margin: 0; font: 600 13px/20px var(--font-code); text-align: right; color: var(--ink); }
-.kv dd.chg { color: var(--purple-400); }
-.note { margin: 10px 0 0; font: 400 13px/19px var(--font-sans); color: var(--ink-2); }
-.note b, .note strong { color: var(--ink); font-weight: 600; }
-.runs { width: 100%; border-collapse: separate; border-spacing: 0 4px; font: 500 12px/18px var(--font-code); }
-.runs th { text-align: left; font: 600 10px/14px var(--font-sans); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); padding: 0 6px 2px; }
-.runs td { text-align: left; padding: 6px; background: var(--well); color: var(--ink); } .runs td:first-child { border-radius: 8px 0 0 8px; } .runs td:last-child { border-radius: 0 8px 8px 0; text-align: right; } .runs th:last-child { text-align: right; }
-.runs td.nm { font-family: var(--font-sans); font-weight: 600; }
-.runs tr.is-now td { background: var(--yellow-200); color: #17151d; }
-.ideas { margin: 0; padding-left: 18px; font: 400 13px/20px var(--font-sans); color: var(--ink); display: grid; gap: 6px; }
-.ideas b { font-weight: 600; }
-.lab-coach-ring, .lab-coach { z-index: 60; }
-.tour-scrim { position: fixed; inset: 0; z-index: 55; background: transparent; }
+.cst { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.sb { padding: 8px 12px; border-radius: 10px; background: var(--well); }
+.sbl { font: 600 10px/14px var(--font-sans); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); }
+.sbv { margin-top: 2px; font: 600 16px/22px var(--font-code); }
+.eyebrow { margin: 0 0 2px; font: 600 10px/14px var(--font-sans); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); }
+.cdesc, .msg-body { font: 400 13px/20px var(--font-sans); color: var(--ink-2); }
+.cdesc strong { color: var(--ink); font-weight: 600; }
+.msg { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; align-items: start; }
+.msg-emoji { font-size: 26px; line-height: 32px; }
+.msg-title { margin-bottom: 4px; font: 600 16px/22px var(--font-sans); overflow-wrap: anywhere; }
+.msg-badge { grid-column: 2; justify-self: start; margin-top: 6px; padding: 3px 10px; border: 1px solid; border-radius: 999px; font: 600 11px/16px var(--font-sans); letter-spacing: .08em; }
+
+/* calculations dialog */
+.mo { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0,0,0,.6); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .2s, visibility .2s; }
+.mo.open { opacity: 1; visibility: visible; pointer-events: all; }
+.md, .md * { box-sizing: border-box; }
+.md { width: min(460px, 100%); max-height: 85vh; overflow-y: auto; padding: 20px; border-radius: var(--radius-xl); background: var(--surface); box-shadow: var(--shadow-float); }
+.mhd { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
+.mtt { font: 600 18px/24px var(--font-sans); color: var(--ink); }
+.mcl { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border: 0; border-radius: var(--radius-md); background: var(--well); color: var(--ink); cursor: pointer; }
+.mcl:hover { background: var(--hairline); } .mcl:focus-visible, #tourCard :focus-visible { outline: 2px solid var(--purple-400); outline-offset: 2px; }
+.mcl svg { width: 16px; height: 16px; }
+.cb2 { margin-bottom: 10px; padding: 12px 14px; border-radius: var(--radius-md); background: var(--well); }
+.ct { margin-bottom: 6px; font: 600 11px/16px var(--font-sans); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); }
+.cr2 { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 4px 0; font: 400 13px/20px var(--font-sans); }
+.cr2 + .cr2 { border-top: 1px solid var(--hairline); }
+.ck { color: var(--ink-2); } .cv { font: 600 13px/20px var(--font-code); color: var(--ink); text-align: right; }
+.cf { padding: 10px 12px; border-radius: 8px; background: var(--surface); color: var(--purple); font: 500 13px/22px var(--font-code); white-space: pre-wrap; overflow-wrap: anywhere; }
+.cres { padding: 14px; border-radius: var(--radius-md); background: var(--purple-50); text-align: center; }
+.crl { font: 600 11px/16px var(--font-sans); letter-spacing: .12em; color: var(--ink-2); }
+.crv { font: 500 32px/38px var(--font-sans); color: var(--purple); }
+
+/* guided tour */
+#tourCard { position: fixed; z-index: 200; box-sizing: border-box; width: clamp(280px, 26vw, 330px); padding: 16px 18px; border-radius: var(--radius-lg); background: var(--night); color: var(--white); box-shadow: var(--shadow-float); transition: opacity .3s, transform .3s; }
+#tourCard.hidden { opacity: 0; visibility: hidden; pointer-events: none; transform: scale(.92); }
+.tc-step { font: 600 11px/16px var(--font-sans); letter-spacing: .14em; text-transform: uppercase; color: #a7a2b4; }
+.tc-title { margin: 4px 0 6px; font: 600 16px/22px var(--font-sans); }
+.tc-body { margin-bottom: 14px; font: 400 14px/21px var(--font-sans); }
+.tc-actions { display: flex; align-items: center; gap: 14px; }
+.tc-btn { cursor: pointer; }
+.tc-dots { display: flex; gap: 5px; margin-left: auto; }
+.tc-dot { width: 7px; height: 7px; border-radius: 50%; background: #5f5b6b; } .tc-dot.on { background: var(--yellow); }
+.tour-highlight { z-index: 5; animation: tourGlow 1.2s ease infinite !important; }
+@keyframes tourGlow { 0%,100% { box-shadow: 0 0 0 2px var(--yellow); } 50% { box-shadow: 0 0 0 2px var(--purple), 0 0 0 8px var(--yellow); } }
+
+@media (max-width: 859px) {
+  #stage > .stage-body { height: max(200px, 56vw) !important; min-height: 0 !important; }
+  #tourCard { left: 12px !important; right: 12px !important; top: auto !important; bottom: calc(var(--peek, 132px) + 12px) !important; width: auto; transform: none !important; }
+  .lab-quick #startBadge { width: 100%; box-sizing: border-box; margin-top: 4px; padding: 3px 10px; font-size: 12px; line-height: 16px; animation: none; }
+  .lab-quick > #sliderSection::after { display: none; }
+  .lab-rail__section:not(:has(.eval)) { display: none; } /* the slider has moved into the controls bar */
+  .lab-rail__dock.is-tight .lab-quick .lab-slider__row { display: block !important; height: 0; min-height: 0; margin: 0; } /* keep the pressure value in view when the bar is tight */
+  .lab-rail__dock.is-tight .lab-slider__name { display: none; }
+  .lab-rail__dock.is-tight .lab-slider__value { top: calc(var(--slider-h) / 2) !important; }
+}
+@media (max-width: 600px) {
+  #hdr .hchips { display: none; }
+  .cld, .clc { display: none; } .cln { font-size: 11px; line-height: 15px; } .sbadge-inline { width: 18px; height: 18px; font-size: 11px; }
+  .lab-hud .ln-title { flex-basis: 100%; text-align: right; }
+}
+@media (prefers-reduced-motion: reduce) { .sbadge-inline.pulse, .click-ring, #startBadge, .start-arrow, .tour-highlight { animation: none !important; } .tour-highlight { box-shadow: 0 0 0 3px var(--yellow); } }
+@media (max-width: 400px) { .cln-row { gap: 2px; } .cln { padding: 0 2px; font-size: 10px; letter-spacing: -.01em; } .sbadge-inline { width: 15px; height: 15px; font-size: 10px; } .sbadge-inline.pulse { animation: none; } }
 </style>
 </head>
 <body>
-
-<div class="li-shell" id="shell" data-drawer="open" data-full="false">
-<aside class="li-drawer" id="drawer" aria-label="Learning index">
-  <div class="li-drawer__head"><h2 class="lab-label" style="margin:0">Resources</h2><p class="li-drawer__title">Learning index</p><p class="li-drawer__desc">Open any chapter to see the ideas behind this simulation.</p></div>
-  <nav class="li-list" id="liList"><div class="li-chapter"><button class="li-item" aria-expanded="true" aria-controls="li-0"><span class="li-item__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></span><span class="li-item__text"><span class="li-item__name">Introduction</span><span class="li-item__sub">Topic overview</span></span><span class="li-item__chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></button><div class="li-body" id="li-0"><p>The <b>Rankine cycle</b> is how a thermal power plant turns heat into electricity. Coal, gas, nuclear and solar-thermal stations all use it.</p><p>The same water goes round a closed loop through four parts — boiler, turbine, condenser and pump — changing between liquid and steam on every lap.</p></div></div><div class="li-chapter"><button class="li-item" aria-expanded="false" aria-controls="li-1"><span class="li-item__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M16 13H8"/><path d="M16 17H8"/></svg></span><span class="li-item__text"><span class="li-item__name">Description</span><span class="li-item__sub">What this shows</span></span><span class="li-item__chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></button><div class="li-body" id="li-1" hidden><p><b>① Boiler:</b> fuel heats water into high-pressure steam. <b>② Turbine:</b> the steam expands through the blades and spins a generator. <b>③ Condenser:</b> cold river or sea water turns the low-pressure steam back to liquid. <b>④ Pump:</b> lifts the liquid back to boiler pressure.</p><p>No engine can beat the Carnot limit <code>η = 1 − T<sub>C</sub> ÷ T<sub>H</sub></code> (in kelvin). Raising boiler pressure raises the boiling temperature, so T<sub>H</sub> goes up while the condenser stays at 42 °C — and efficiency rises. This model takes a real cycle as 0.88 × Carnot.</p></div></div><div class="li-chapter"><button class="li-item" aria-expanded="false" aria-controls="li-2"><span class="li-item__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg></span><span class="li-item__text"><span class="li-item__name">Instructions</span><span class="li-item__sub">How to use</span></span><span class="li-item__chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></button><div class="li-body" id="li-2" hidden><ol><li>Follow the numbered markers ①→④ to trace the loop. Each coloured pipe takes the colour of the part it leaves.</li><li>Drag <b>Boiler pressure</b> from 4 to 20 MPa. The flame, turbine speed and particles all respond.</li><li>Pick a component (or click its label on the stage) to read its temperature and pressure.</li><li>Watch the working in <b>The calculation</b> and compare the steam levels.</li></ol><p>Keys: <code>Space</code> pause / play · <code>←</code> <code>→</code> pressure · <code>1</code>–<code>4</code> component · <code>R</code> reset · <code>F</code> full screen · <code>Esc</code> this index.</p></div></div><div class="li-chapter"><button class="li-item" aria-expanded="false" aria-controls="li-3"><span class="li-item__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg></span><span class="li-item__text"><span class="li-item__name">Example</span><span class="li-item__sub">Real-world case</span></span><span class="li-item__chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></button><div class="li-body" id="li-3" hidden><p>Older coal plants run their boilers at about 16 MPa and turn roughly a third of the fuel's heat into electricity. Newer <b>supercritical</b> and <b>ultra-supercritical</b> units push past water's critical point (22 MPa, 374 °C) and reach about 45%.</p><p>Every plant also needs a cold side for its condenser, which is why power stations are built beside rivers, lakes or the sea, or use tall cooling towers.</p></div></div></nav>
-  <button class="li-handle" id="liHandle" aria-label="Collapse learning index" aria-expanded="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
-  <button class="lab-iconbtn li-close" id="liClose" aria-label="Close learning index"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
-</aside>
-<div class="li-scrim" id="liScrim"></div>
-<div class="li-main">
 <div class="lab-page" id="page" data-results="below">
-<div class="lab-topbar"><nav class="lab-crumbs" aria-label="Breadcrumb"><a class="lab-back" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>All simulations</a><span class="lab-crumbs__rule"></span><span class="lab-crumbs__path">Thermodynamics <span aria-hidden="true">·</span> <b>Power cycles</b></span></nav>
-<header class="lab-head">
-  <div><h1 class="lab-title">Rankine Cycle</h1><p class="lab-sub">Raise the boiler pressure and watch a thermal power plant turn more heat into electricity.</p></div>
-  <div class="lab-head__side">
-    <div class="lab-head__actions">
-      <button class="lab-iconbtn li-index-btn" id="indexBtn" aria-label="Open learning index"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></button>
-      <button class="lab-iconbtn" id="themeBtn" aria-label="Switch to dark mode" title="Light / dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
-      <button class="lab-iconbtn" id="tourBtn" aria-label="Start the tour"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></button>
-      <button class="lab-iconbtn li-full-btn" id="fullBtn" aria-pressed="false" aria-label="Full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/></svg></button>
-    </div>
-  </div>
-</header></div>
-<div class="lab-workspace lab-workspace--results">
-<aside class="lab-rail lab-rail--sheet" aria-label="Controls" id="rail" data-open="false">
-  <button class="lab-sheet__handle" id="sheetHandle" aria-expanded="false" aria-controls="rail"><span class="lab-sheet__grab" aria-hidden="true"></span><span class="lab-sheet__sum" id="sheetSum"></span><span class="lab-sheet__chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg></span></button>
+<div class="lab-topbar">
+<header class="lab-head" id="hdr">
+  <div><h1 class="lab-title"><svg class="brand-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>Rankine Cycle</h1><p class="lab-sub">Thermal power plant · 3D interactive</p></div>
+  <div class="lab-head__side"><div class="hchips">
+    <span class="lab-chip lab-group-3" style="background:var(--group-3-soft);color:var(--group-3-ink)">HP Steam</span>
+    <span class="lab-chip lab-group-4" style="background:var(--group-4-soft);color:var(--group-4-ink)">LP Steam</span>
+    <span class="lab-chip lab-group-7" style="background:var(--group-7-soft);color:var(--group-7-ink)">Feedwater</span>
+  </div></div>
+</header>
+</div>
+
+<div class="lab-workspace lab-workspace--results" id="appWrap">
+<aside class="lab-rail lab-rail--sheet" id="rail" aria-label="Controls" data-open="false">
+  <button class="lab-sheet__handle" id="sheetHandle" aria-expanded="false" aria-controls="rail"><span class="lab-sheet__grab" aria-hidden="true"></span><span class="lab-sheet__sum">Boiler Pressure Control</span><span class="lab-sheet__chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg></span></button>
   <div class="lab-rail__body">
-    <section class="lab-rail__section" id="sliderSection"><h2 class="lab-rail__label"><span>Boiler</span><span>Control</span></h2>
-      <div class="lab-slider" data-main data-short="Pressure"><div class="lab-slider__row"><label class="lab-slider__name" for="pressSlider">Boiler steam pressure</label><span class="lab-slider__value" id="pressDisp">4.0 MPa</span></div>
-<input class="lab-range" id="pressSlider" type="range" min="4" max="20" step="0.2" value="4" style="--p:0%"><div class="lab-slider__scale"><span>4 MPa</span><span>20 MPa</span></div></div>
-      <p class="lab-hint" id="hint"></p>
-    </section>
-    <section class="lab-rail__section" id="secComp"><h2 class="lab-rail__label"><span>Component</span><span>Inspect</span></h2>
-      <div class="lab-options" id="comps">
-        <button class="lab-option" data-v="boiler" aria-pressed="true"><span class="lab-option__radio"></span><span class="lab-option__name lab-group-3"><span class="lab-gname"><span class="lab-gdot"></span>① Boiler</span></span><span class="lab-option__desc">Burns fuel; water becomes high-pressure steam.</span></button>
-        <button class="lab-option" data-v="turbine" aria-pressed="false"><span class="lab-option__radio"></span><span class="lab-option__name lab-group-4"><span class="lab-gname"><span class="lab-gdot"></span>② Turbine</span></span><span class="lab-option__desc">Steam spins the blades and the generator.</span></button>
-        <button class="lab-option" data-v="condenser" aria-pressed="false"><span class="lab-option__radio"></span><span class="lab-option__name lab-group-6"><span class="lab-gname"><span class="lab-gdot"></span>③ Condenser</span></span><span class="lab-option__desc">Cold water turns steam back to liquid.</span></button>
-        <button class="lab-option" data-v="pump" aria-pressed="false"><span class="lab-option__radio"></span><span class="lab-option__name lab-group-2"><span class="lab-gname"><span class="lab-gdot"></span>④ Pump</span></span><span class="lab-option__desc">Pushes liquid back up to boiler pressure.</span></button>
+    <section class="lab-rail__section">
+      <h2 class="lab-rail__label">Boiler Pressure Control</h2>
+      <div id="sliderSection" data-main data-short="Pressure">
+        <div class="lab-slider">
+          <div class="lab-slider__row"><label class="lab-slider__name" for="pressSlider">🔧 Steam Pressure</label><span class="lab-slider__value" id="pressDisp">4.0 MPa</span></div>
+          <input class="lab-range" type="range" id="pressSlider" min="4" max="20" step="0.2" value="4">
+          <div class="lab-slider__scale"><span>4</span><span>8</span><span>12</span><span>16</span><span>20 MPa</span></div>
+        </div>
+        <div id="startBadge"><span class="start-arrow"></span><span>START HERE — drag this slider!</span></div>
       </div>
     </section>
+    <section class="lab-rail__section">
+      <h2 class="lab-rail__label">Thermal Efficiency</h2>
+      <div class="elbl">Cycle Efficiency</div>
+      <div class="eval" id="effVal">27.0%</div>
+      <div class="ebar-bg"><div class="ebar-fill" id="effBar" style="width:0%"></div></div>
+    </section>
   </div>
-  <div class="lab-rail__dock" id="dock">
-    <div class="lab-transport"><button class="lab-btn lab-btn--primary" id="playBtn"></button><button class="lab-btn lab-btn--quiet" id="resetBtn" aria-label="Reset"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button></div>
-    <p class="lab-keys"><kbd>Space</kbd> pause · <kbd>←</kbd> <kbd>→</kbd> pressure · <kbd>R</kbd> reset</p>
-  </div>
+  <div class="lab-rail__dock"><button class="lab-btn lab-btn--primary" id="effCalcBtn">🧮 Show Calculations</button></div>
 </aside>
-<div class="lab-mainscroll" id="mainScroll"><main class="lab-column">
-  <section aria-label="3D power plant — scroll, or press + and −, to zoom" class="lab-stage lab-stage--zoned" data-stage="light" id="stage" tabindex="0"><div class="stage-top"><div class="lab-stage__tools"><div aria-label="Zoom" class="lab-tools" role="group"><button aria-label="Zoom in" class="lab-tools__btn lab-tools__btn--zoom" id="zoomIn" title="Zoom in (+)">+</button><button aria-label="Zoom out" class="lab-tools__btn lab-tools__btn--zoom" id="zoomOut" title="Zoom out (−)">−</button></div><div aria-label="Camera" class="lab-tools" role="group"><button aria-pressed="true" class="lab-tools__btn" id="btnFront">Front</button><button aria-pressed="false" class="lab-tools__btn" id="btnRotate">Orbit</button></div></div><div aria-label="Live results" class="lab-hud" role="group"><span class="lab-status" data-state="running" id="status"><span class="lab-status__dot"></span><span id="statusText">Flowing</span></span><div class="lab-readouts">
-<div><span class="lab-readout__num" id="ln-bt">–</span><span class="lab-readout__label">Boiler, °C</span></div>
-<div><span class="lab-readout__num" id="ln-tt">–</span><span class="lab-readout__label">Turbine, °C</span></div>
-<div><span class="lab-readout__num" id="ln-eff">–</span><span class="lab-readout__label">Efficiency, %</span></div>
-</div><div class="lab-stage__caption" id="caption"></div></div></div><div class="stage-body"><div class="stage-gl" id="cvWrap">
-      <canvas id="threeCanvas" aria-hidden="true"></canvas>
+
+<div class="lab-mainscroll" id="mainScroll">
+<main class="lab-column" id="leftCol">
+  <section class="lab-stage lab-stage--zoned" id="stage" data-stage="light" aria-label="3D thermal power plant">
+    <div class="stage-top">
+      <div class="lab-stage__tools">
+        <div class="lab-tools" role="group" aria-label="View">
+          <button class="lab-tools__btn lab-tools__btn--zoom vb" id="btnZoomIn" aria-label="Zoom In" title="Zoom In">+</button>
+          <button class="lab-tools__btn lab-tools__btn--zoom vb" id="btnZoomOut" aria-label="Zoom Out" title="Zoom Out">−</button>
+          <button class="lab-tools__btn vb" id="btnRotate">Rotate</button>
+          <button class="lab-tools__btn vb" id="btnReset">Reset</button>
+        </div>
+      </div>
+      <div class="lab-hud" id="liveNums" role="group" aria-label="Live Values">
+        <span class="ln-title">Live Values</span>
+        <div class="lab-readouts">
+          <div><span class="lab-readout__num" id="ln-bt">—°C</span><span class="lab-readout__label">① Boiler</span></div>
+          <div><span class="lab-readout__num" id="ln-tt">—°C</span><span class="lab-readout__label">② Turbine</span></div>
+          <div><span class="lab-readout__num" id="ln-ct">42°C</span><span class="lab-readout__label">③ Condenser</span></div>
+          <div><span class="lab-readout__num" id="ln-pt">48°C</span><span class="lab-readout__label">④ Pump</span></div>
+          <div><span class="lab-readout__num" id="ln-eff">—%</span><span class="lab-readout__label">Efficiency</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="stage-body"><div class="stage-gl" id="cvWrap">
+      <canvas id="threeCanvas"></canvas>
       <svg id="connSvg" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <line id="conn-boiler"    style="stroke:var(--group-3)"/>
-        <line id="conn-turbine"   style="stroke:var(--group-4)"/>
-        <line id="conn-condenser" style="stroke:var(--group-6)"/>
-        <line id="conn-pump"      style="stroke:var(--group-2)"/>
-        <path id="pipeHP"   class="pipe" stroke-width="6" style="stroke:var(--group-3)"/>
-        <path id="pipeLP"   class="pipe" stroke-width="6" style="stroke:var(--group-4)"/>
-        <path id="pipeCond" class="pipe" stroke-width="4" style="stroke:var(--group-6)"/>
-        <path id="pipeFeed" class="pipe" stroke-width="4" style="stroke:var(--group-2)"/>
-        <g id="arrowsHP"   opacity=".9"></g>
-        <g id="arrowsLP"   opacity=".9"></g>
-        <g id="arrowsCond" opacity=".9"></g>
-        <g id="arrowsFeed" opacity=".9"></g>
-        <g id="particlesHP"  ></g>
-        <g id="particlesLP"  ></g>
-        <g id="particlesCond"></g>
-        <g id="particlesFeed"></g>
+        <line id="conn-boiler"    style="stroke:var(--group-3)" stroke-width="1.5" stroke-dasharray="4,3" opacity=".5"/>
+        <line id="conn-turbine"   style="stroke:var(--group-4)" stroke-width="1.5" stroke-dasharray="4,3" opacity=".5"/>
+        <line id="conn-condenser" style="stroke:var(--group-2)" stroke-width="1.5" stroke-dasharray="4,3" opacity=".5"/>
+        <line id="conn-pump"      style="stroke:var(--group-7)" stroke-width="1.5" stroke-dasharray="4,3" opacity=".5"/>
+        <path id="pipeHP"   style="stroke:var(--group-3)" stroke-width="6" fill="none" stroke-linecap="round" opacity=".35"/>
+        <path id="pipeLP"   style="stroke:var(--group-4)" stroke-width="6" fill="none" stroke-linecap="round" opacity=".35"/>
+        <path id="pipeCond" style="stroke:var(--group-2)" stroke-width="4" fill="none" stroke-linecap="round" opacity=".35"/>
+        <path id="pipeFeed" style="stroke:var(--group-7)" stroke-width="4" fill="none" stroke-linecap="round" opacity=".35"/>
+        <g id="arrowsHP" opacity=".9"></g><g id="arrowsLP" opacity=".9"></g><g id="arrowsCond" opacity=".9"></g><g id="arrowsFeed" opacity=".9"></g>
+        <g id="particlesHP"></g><g id="particlesLP"></g><g id="particlesCond"></g><g id="particlesFeed"></g>
       </svg>
-      <div class="comp-lbl sel" id="lbl-boiler" role="button" tabindex="-1" aria-label="Boiler"><div class="click-ring" id="ring-boiler"></div><div class="cli lab-group-3"><div class="cln-row"><span class="sbadge-inline pulse" id="sb-boiler">1</span><span class="cln">Boiler</span></div><div class="cld" id="ld-boiler">—</div><div class="clc same" id="lc-boiler">→ initial</div></div></div>
-      <div class="comp-lbl" id="lbl-turbine" role="button" tabindex="-1" aria-label="Turbine"><div class="click-ring" id="ring-turbine"></div><div class="cli lab-group-4"><div class="cln-row"><span class="sbadge-inline" id="sb-turbine">2</span><span class="cln">Turbine</span></div><div class="cld" id="ld-turbine">—</div><div class="clc same" id="lc-turbine">→ initial</div></div></div>
-      <div class="comp-lbl" id="lbl-condenser" role="button" tabindex="-1" aria-label="Condenser"><div class="click-ring" id="ring-condenser"></div><div class="cli lab-group-6"><div class="cln-row"><span class="sbadge-inline" id="sb-condenser">3</span><span class="cln">Condenser</span></div><div class="cld" id="ld-condenser">—</div><div class="clc same" id="lc-condenser">→ constant</div></div></div>
-      <div class="comp-lbl" id="lbl-pump" role="button" tabindex="-1" aria-label="Pump"><div class="click-ring" id="ring-pump"></div><div class="cli lab-group-2"><div class="cln-row"><span class="sbadge-inline" id="sb-pump">4</span><span class="cln">Pump</span></div><div class="cld" id="ld-pump">—</div><div class="clc same" id="lc-pump">→ initial</div></div></div>
-    </div></div><div class="stage-foot"><div aria-live="polite" class="lab-explain"><p class="lab-explain__text"><span class="lab-explain__step" id="narStep">LIVE</span><span id="narText"></span></p></div><div class="lab-stage__legend">
-<span class="lab-chip lab-group-3"><span class="lab-chip__key" style="color:var(--group-3)"></span>High-pressure steam</span>
-<span class="lab-chip lab-group-4"><span class="lab-chip__key lab-chip__key--square" style="color:var(--group-4)"></span>Low-pressure steam</span>
-<span class="lab-chip lab-group-6"><span class="lab-chip__key lab-chip__key--dash" style="color:var(--group-6)"></span>Condensate</span>
-<span class="lab-chip lab-group-2"><span class="lab-chip__key lab-chip__key--square" style="color:var(--group-2);border-radius:2px;transform:rotate(45deg)"></span>Feedwater</span>
-</div></div></section>
+      <div class="comp-lbl sel" id="lbl-boiler"><div class="click-ring" id="ring-boiler"></div><div class="cli"><div class="cln-row"><span class="sbadge-inline pulse" id="sb-boiler" style="background:var(--group-3)">①</span><span class="cln">🔥 Boiler</span></div><div class="cld" id="ld-boiler">—</div><div class="clc same" id="lc-boiler">→ initial</div></div></div>
+      <div class="comp-lbl" id="lbl-turbine"><div class="cli"><div class="cln-row"><span class="sbadge-inline" id="sb-turbine" style="background:var(--group-4)">②</span><span class="cln">⚙️ Turbine</span></div><div class="cld" id="ld-turbine">—</div><div class="clc same" id="lc-turbine">→ initial</div></div></div>
+      <div class="comp-lbl" id="lbl-condenser"><div class="cli"><div class="cln-row"><span class="sbadge-inline" id="sb-condenser" style="background:var(--group-2)">③</span><span class="cln">❄️ Condenser</span></div><div class="cld" id="ld-condenser">—</div><div class="clc same" id="lc-condenser">→ constant</div></div></div>
+      <div class="comp-lbl" id="lbl-pump"><div class="cli"><div class="cln-row"><span class="sbadge-inline" id="sb-pump" style="background:var(--group-7)">④</span><span class="cln">💧 Pump</span></div><div class="cld" id="ld-pump">—</div><div class="clc same" id="lc-pump">→ initial</div></div></div>
+    </div></div>
+    <div class="stage-foot">
+      <div class="lab-explain" id="liveEvent" aria-live="polite"><p class="lab-explain__text"><span id="leEmoji">🔥</span> <span id="leText">—</span></p></div>
+      <div class="lab-stage__legend" id="flowLegend" aria-label="Flow Direction">
+        <span class="lab-chip"><b>Flow Direction</b></span>
+        <span class="lab-chip"><span class="lab-chip__key" style="color:var(--group-3)"></span>HP Steam <span class="fl-arr">Boiler → Turbine</span></span>
+        <span class="lab-chip"><span class="lab-chip__key lab-chip__key--square" style="color:var(--group-4)"></span>LP Steam <span class="fl-arr">Turbine → Condenser</span></span>
+        <span class="lab-chip"><span class="lab-chip__key lab-chip__key--ring" style="color:var(--group-2)"></span>Condensate <span class="fl-arr">Condenser → Pump</span></span>
+        <span class="lab-chip"><span class="lab-chip__key lab-chip__key--square" style="color:var(--group-7);transform:rotate(45deg)"></span>Feedwater <span class="fl-arr">Pump → Boiler</span></span>
+      </div>
+    </div>
+  </section>
 </main>
-<aside class="lab-results lab-results--pinned" id="results" aria-label="Results">
-  <section class="lab-panel lab-results__pin" id="calcPanel"><div class="lab-panel__head"><div><h2 class="lab-panel__title">The calculation</h2><p class="lab-panel__desc">Updates as you move the pressure.</p></div></div><ul class="calc" id="calc"></ul></section>
-  <div class="lab-results__tabset">
-    <div class="lab-results__tabs lab-seg" role="tablist" id="resTabs"><button class="lab-seg__opt" role="tab" data-tab="compPanel" aria-pressed="true">Component</button><button class="lab-seg__opt" role="tab" data-tab="levelPanel" aria-pressed="false">Steam levels</button><button class="lab-seg__opt" role="tab" data-tab="ideasPanel" aria-pressed="false">Key ideas</button></div>
-    <section class="lab-panel" id="compPanel"><div class="lab-panel__head"><div><h2 class="lab-panel__title" id="panelName">Boiler</h2><p class="lab-panel__desc">Click a label or pick a component.</p></div></div><dl class="kv"><dt>Temperature</dt><dd id="panelTemp">—</dd><dt>Pressure</dt><dd id="panelPress">—</dd><dt>Since last move</dt><dd id="panelChg" class="chg">—</dd></dl><p class="note" id="panelDesc"></p></section>
-    <section class="lab-panel" id="levelPanel" hidden><div class="lab-panel__head"><div><h2 class="lab-panel__title">Steam levels</h2><p class="lab-panel__desc">Where your pressure sits now.</p></div></div><table class="runs"><thead><tr><th>Pressure</th><th>Level</th><th>η at top</th></tr></thead><tbody id="levels"></tbody></table><p class="note" id="levelNote"></p></section>
-    <section class="lab-panel" id="ideasPanel" hidden><div class="lab-panel__head"><div><h2 class="lab-panel__title">Key ideas</h2><p class="lab-panel__desc">What to notice.</p></div></div>
-      <ul class="ideas"><li><b>One closed loop:</b> the same water goes boiler → turbine → condenser → pump → boiler, again and again.</li><li><b>Hotter in, same cold out:</b> more pressure raises the boiling temperature T<sub>H</sub>; the condenser stays at 42 °C.</li><li><b>η = 1 − T<sub>C</sub> ÷ T<sub>H</sub></b> in kelvin is the Carnot ceiling — no real cycle beats it.</li><li><b>Pump liquid, not steam:</b> squeezing water takes far less work than compressing steam, so the cycle keeps most of the turbine's output.</li><li><b>Most heat is still wasted</b> — the condenser has to dump it into a river, sea or cooling tower.</li></ul></section>
-  </div>
-</aside></div>
-</div>
+<aside class="lab-results" id="pnl" aria-label="Results">
+  <section class="lab-panel">
+    <div class="lab-panel__head"><div><p class="eyebrow">Selected Component</p><h2 class="lab-panel__title" id="panelName">🔥 Boiler</h2></div></div>
+    <div>
+      <div class="cst">
+        <div class="sb"><div class="sbl">Temp</div><div class="sbv" id="panelTemp" style="color:var(--tension-ink)">—°C</div></div>
+        <div class="sb"><div class="sbl">Pressure</div><div class="sbv" id="panelPress" style="color:var(--compress-ink)">— kPa</div></div>
+      </div>
+      <div class="cdesc" id="panelDesc">The <strong>Boiler</strong> burns fuel to turn water into high-pressure steam. Higher pressure = hotter steam = more energy for the turbine.</div>
+    </div>
+  </section>
+  <section class="lab-panel">
+    <div class="msg" id="msgBox">
+      <div class="msg-emoji" id="msgEmoji">🌡️</div>
+      <div class="msg-text">
+        <div class="msg-title" id="msgTitle" style="color:var(--ink)">👋 Welcome! Follow the guided tour to understand the Rankine Cycle</div>
+        <div class="msg-body" id="msgBody">A real thermal power plant turns heat into electricity. Steam flows through 4 key components in a loop — the tour will show you each one!</div>
+      </div>
+      <div class="msg-badge" id="msgBadge" style="background:var(--group-6-soft);color:var(--group-6-ink);border-color:var(--group-6)">TOUR</div>
+    </div>
+  </section>
+</aside>
 </div>
 </div>
 </div>
 <div class="lab-sheet-scrim" id="sheetScrim" hidden></div>
-<div class="tour-scrim" id="tourScrim" hidden></div>
-<div class="lab-coach-ring" id="tourRing" hidden></div>
-<div class="lab-coach" id="tourCard" role="dialog" hidden><div class="lab-coach__step" id="tourStep"></div><p id="tourText"></p><div class="lab-coach__foot"><button class="lab-coach__skip" id="tourSkip">Skip tour</button><button class="lab-btn lab-btn--yellow" style="height:32px" id="tourNext">Next</button></div></div>
-<div class="lab-toast-layer" id="toastLayer" aria-live="polite"></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.11.4/gsap.min.js"></script>
-<script>
-(function(){
+<!-- MODAL -->
+<div class="mo" id="modalOvl"><div class="md" role="dialog" aria-labelledby="modalTitle">
+  <div class="mhd"><div class="mtt" id="modalTitle">🧮 Thermal Efficiency Calculations</div><button class="mcl" id="modalClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+  <div id="modalContent"></div>
+</div></div>
+
+<!-- TOUR CARD -->
+<div id="tourCard" class="hidden">
+  <div class="tc-step" id="tcStep">STEP 1 OF 6</div>
+  <div class="tc-title" id="tcTitle">Title</div>
+  <div class="tc-body" id="tcBody">Body text</div>
+  <div class="tc-actions">
+    <button class="tc-btn lab-coach__skip" id="tcSkip">Skip Tour</button>
+    <button class="tc-btn lab-btn lab-btn--yellow" id="tcNext">Next →</button>
+    <div class="tc-dots" id="tcDots"></div>
+  </div>
+</div>
+
+<script>(function(){
 'use strict';
-const $=id=>document.getElementById(id);
-const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const ICON_PLAY=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>`, ICON_PAUSE=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/></svg>`;
 
 /* ════════════════════════════════════════════
-   LAYOUT — the kit sizes the stage; the scene reads its box
+   LAYOUT
 ════════════════════════════════════════════ */
+const hdr     = document.getElementById('hdr');
+const appWrap = document.getElementById('appWrap');
 const cvWrap  = document.getElementById('cvWrap');
-function applyLayout(){ /* stage size comes from labs-kit.css (fit-to-screen workspace) */ }
+const msgBox  = document.getElementById('msgBox');
+const pnl     = document.getElementById('pnl');
+
+function applyLayout(){ /* sizes come from the Labs kit CSS */ }
+applyLayout();
 
 function cvSize(){
   const r = cvWrap.getBoundingClientRect();
@@ -1436,10 +1529,6 @@ function cvSize(){
   const h = r.height || Math.max(200, window.innerHeight - 52 - (window.innerWidth >= 900 ? 84 : 0));
   return { W: Math.max(50, w), H: Math.max(50, h) };
 }
-
-/* stage colour tokens → three.js colours (light stage) */
-const stageEl = document.getElementById('stage');
-function tok(name){ const v=getComputedStyle(stageEl).getPropertyValue(name).trim(); try{ return new THREE.Color(v||'#888888').getHex(); }catch(e){ return 0x888888; } }
 
 /* ════════════════════════════════════════════
    THERMO MODEL
@@ -1463,6 +1552,8 @@ function computeCycle(p){
    THREE.JS SCENE
 ════════════════════════════════════════════ */
 const canvas = document.getElementById('threeCanvas');
+/* stage colour token → three.js colour */
+const tok = name => new THREE.Color(getComputedStyle(cvWrap).getPropertyValue(name).trim()).getHex();
 let renderer, scene, camera;
 let boilerBodyMat, boilerPL, flameMat1, flameMat2, flame1, flame2;
 let turbineHousing, bladeGrp, condBody, pumpBody, fanTorus, boilerBody;
@@ -1470,83 +1561,76 @@ let smokeGeo, smokeMat, smokeTs, smokeOff;
 const CAM = {x:1.5,y:5.5,z:13};
 let autoRotate=false, rotAngle=0, camDist=13;
 let W=0, H=0, currentP=4;
-let flowPaused=false;
 
 function initThree(){
   const sz = cvSize(); W = sz.W; H = sz.H;
-  const C = {
-    stage:tok('--stage'), raised:tok('--stage-raised'), line:tok('--stage-line'), dim:tok('--stage-dim'),
-    g2:tok('--group-2'), g2i:tok('--group-2-ink'), g3:tok('--group-3'), g3i:tok('--group-3-ink'),
-    g4:tok('--group-4'), g4i:tok('--group-4-ink'), g5:tok('--group-5'), g5s:tok('--group-5-soft'), g5i:tok('--group-5-ink'),
-    g6:tok('--group-6'), g6s:tok('--group-6-soft'), g6i:tok('--group-6-ink'), g8:tok('--group-8'), g8s:tok('--group-8-soft'), g8i:tok('--group-8-ink')
-  };
-  renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true, powerPreference:'high-performance'});
+  renderer = new THREE.WebGLRenderer({canvas, antialias:true, powerPreference:'high-performance'});
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setSize(W, H);
   renderer.shadowMap.enabled = false;
   renderer.toneMapping = THREE.NoToneMapping;
-  renderer.setClearColor(C.stage, 0);
+  renderer.setClearColor(tok('--stage'));
   scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(C.stage, 28, 52);
+  scene.fog = new THREE.Fog(tok('--stage'), 28, 52);
   camera = new THREE.PerspectiveCamera(46, W/H, 0.1, 200);
   camera.position.set(CAM.x, CAM.y, CAM.z);
   camera.lookAt(1.5, 1, 0);
 
-  scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+  scene.add(new THREE.AmbientLight(tok('--group-8-soft'), 0.75));
   const sun = new THREE.DirectionalLight(0xffffff, 1.5);
   sun.position.set(8,15,10); scene.add(sun);
-  const fill = new THREE.DirectionalLight(C.g8s, 0.55);
+  const fill = new THREE.DirectionalLight(tok('--group-4-soft'), 0.55);
   fill.position.set(-6,4,-4); scene.add(fill);
-  boilerPL = new THREE.PointLight(C.g5, 1.8, 9);
+  boilerPL = new THREE.PointLight(tok('--group-5'), 1.8, 9);
   boilerPL.position.set(-6,2,0); scene.add(boilerPL);
-  const cPL2=new THREE.PointLight(C.g6,0.6,6); cPL2.position.set(7,1.5,0); scene.add(cPL2);
+  const cPL2=new THREE.PointLight(tok('--group-6'),0.6,6); cPL2.position.set(7,1.5,0); scene.add(cPL2);
 
   const plat = new THREE.Mesh(new THREE.BoxGeometry(24,.3,8),
-    new THREE.MeshPhongMaterial({color:C.raised,shininess:5,emissive:0x000000}));
+    new THREE.MeshPhongMaterial({color:tok('--stage-line'),shininess:5,emissive:0x000000}));
   plat.position.set(1,-.15,0); scene.add(plat);
-  const grd2=new THREE.GridHelper(26,26,C.line,C.line); grd2.position.y=.01; scene.add(grd2);
+  const grd2=new THREE.GridHelper(26,26,tok('--stage-line'),tok('--stage-raised')); grd2.position.y=.01; scene.add(grd2);
 
   function mat(c,sh=40,ec=0,ei=0.12){
-    return new THREE.MeshPhongMaterial({color:c,shininess:sh,emissive:ec||c,emissiveIntensity:ei,specular:0x444444});
+    return new THREE.MeshPhongMaterial({color:new THREE.Color(c).multiplyScalar(.55),shininess:sh,emissive:ec||c,emissiveIntensity:ei,specular:0x444444});
   }
   function add(geo,M,px,py,pz,rx=0,ry=0,rz=0){
     const o=new THREE.Mesh(geo,M); o.position.set(px,py,pz); o.rotation.set(rx,ry,rz); scene.add(o); return o;
   }
-  boilerBodyMat = mat(C.g3,25,C.g3,0.12);
+  boilerBodyMat = mat(tok('--group-3'),25,tok('--field-tension'),0.12);
   boilerBody = add(new THREE.CylinderGeometry(1.1,1.2,2.8,24), boilerBodyMat, -6,1.4,0);
-  add(new THREE.SphereGeometry(1.1,24,12,0,Math.PI*2,0,Math.PI/2), mat(C.g3i,25,C.g3,0.10), -6,2.8,0);
-  add(new THREE.CylinderGeometry(.22,.28,1.8,12), mat(C.g8i,15,0,0), -6,4.2,0);
-  for(const y of [1,2.2]) add(new THREE.TorusGeometry(1.2,.07,8,32), mat(C.g8,50,0,0), -6,y,0,Math.PI/2);
-  flameMat1 = mat(C.g5,5,C.g5s,0.9);
-  flameMat2 = mat(C.g5i,5,C.g5,1.1);
+  add(new THREE.SphereGeometry(1.1,24,12,0,Math.PI*2,0,Math.PI/2), mat(tok('--group-3'),25,tok('--field-tension'),0.10), -6,2.8,0);
+  add(new THREE.CylinderGeometry(.22,.28,1.8,12), mat(tok('--group-8-ink'),15,0,0), -6,4.2,0);
+  for(const y of [1,2.2]) add(new THREE.TorusGeometry(1.2,.07,8,32), mat(tok('--group-8'),50,0,0), -6,y,0,Math.PI/2);
+  flameMat1 = mat(tok('--yellow-600'),5,tok('--yellow'),0.9);
+  flameMat2 = mat(tok('--field-tension'),5,tok('--field-tension'),1.1);
   flame1 = add(new THREE.ConeGeometry(.35,.9,8), flameMat1, -6,.45,.3);
   flame2 = add(new THREE.ConeGeometry(.25,.7,8), flameMat2, -5.7,.35,-.2);
 
-  turbineHousing = add(new THREE.CylinderGeometry(.85,.85,2,24), mat(C.g4,60,C.g4i,0.1), 1,1,0,0,0,Math.PI/2);
-  add(new THREE.CylinderGeometry(.1,.1,2.8,12), mat(C.g8s,70,0,0), 1,1,0,0,0,Math.PI/2);
-  add(new THREE.BoxGeometry(1,.9,.9), mat(C.g8i,15,0,0), 2.3,1,0);
-  add(new THREE.BoxGeometry(.3,.3,.96), mat(C.g5,40,C.g5,0.5), 2.3,1.2,0);
+  turbineHousing = add(new THREE.CylinderGeometry(.85,.85,2,24), mat(tok('--group-4'),60,tok('--group-4-ink'),0.1), 1,1,0,0,0,Math.PI/2);
+  add(new THREE.CylinderGeometry(.1,.1,2.8,12), mat(tok('--group-8-soft'),70,0,0), 1,1,0,0,0,Math.PI/2);
+  add(new THREE.BoxGeometry(1,.9,.9), mat(tok('--group-8-ink'),15,0,0), 2.3,1,0);
+  add(new THREE.BoxGeometry(.3,.3,.96), mat(tok('--yellow'),40,tok('--yellow'),0.5), 2.3,1.2,0);
   bladeGrp = new THREE.Group(); bladeGrp.position.set(1,1,0);
   for(let i=0;i<7;i++){
-    const b=new THREE.Mesh(new THREE.BoxGeometry(.08,.5,.18),mat(C.g8,65,0,0));
+    const b=new THREE.Mesh(new THREE.BoxGeometry(.08,.5,.18),mat(tok('--group-8'),65,0,0));
     b.position.set(0,.5,0); b.rotation.x=(Math.PI*2/7)*i; bladeGrp.add(b);
   }
   scene.add(bladeGrp);
 
-  condBody = add(new THREE.BoxGeometry(2.2,1.8,1.6), mat(C.g6,35,C.g6i,0.08), 7,.9,0);
-  for(let i=0;i<7;i++) add(new THREE.BoxGeometry(2.3,.06,1.7), mat(C.g6s,45,0,0), 7,.3+i*.25,0);
-  add(new THREE.CylinderGeometry(.12,.12,.6,8), mat(C.g8,40,0,0), 6.6,-.3,0);
-  add(new THREE.CylinderGeometry(.12,.12,.6,8), mat(C.g8,40,0,0), 7.4,-.3,0);
-  add(new THREE.BoxGeometry(2.3,.12,1.7), mat(C.g6,55,C.g6i,0.12), 7,1.86,0);
+  condBody = add(new THREE.BoxGeometry(2.2,1.8,1.6), mat(tok('--group-2-ink'),35,tok('--group-2-ink'),0.08), 7,.9,0);
+  for(let i=0;i<7;i++) add(new THREE.BoxGeometry(2.3,.06,1.7), mat(tok('--group-2'),45,0,0), 7,.3+i*.25,0);
+  add(new THREE.CylinderGeometry(.12,.12,.6,8), mat(tok('--group-8'),40,0,0), 6.6,-.3,0);
+  add(new THREE.CylinderGeometry(.12,.12,.6,8), mat(tok('--group-8'),40,0,0), 7.4,-.3,0);
+  add(new THREE.BoxGeometry(2.3,.12,1.7), mat(tok('--group-2'),55,tok('--group-2'),0.12), 7,1.86,0);
 
-  pumpBody = add(new THREE.CylinderGeometry(.6,.65,1.2,16), mat(C.g2,45,C.g2i,0.08), 4,.6,0);
-  add(new THREE.CylinderGeometry(.35,.35,.8,12), mat(C.g8i,20,0,0), 4,1.6,0);
-  fanTorus = add(new THREE.TorusGeometry(.4,.08,8,24), mat(C.g2i,60,0,0), 4,1.6,0,Math.PI/2);
+  pumpBody = add(new THREE.CylinderGeometry(.6,.65,1.2,16), mat(tok('--group-7'),45,tok('--group-7-ink'),0.08), 4,.6,0);
+  add(new THREE.CylinderGeometry(.35,.35,.8,12), mat(tok('--group-8-ink'),20,0,0), 4,1.6,0);
+  fanTorus = add(new THREE.TorusGeometry(.4,.08,8,24), mat(tok('--group-8'),60,0,0), 4,1.6,0,Math.PI/2);
 
   // Smoke
   smokeGeo = new THREE.BufferGeometry();
   smokeGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(28*3),3));
-  smokeMat = new THREE.PointsMaterial({color:C.dim,size:.22,transparent:true,opacity:.18,depthWrite:false});
+  smokeMat = new THREE.PointsMaterial({color:tok('--group-8'),size:.22,transparent:true,opacity:.18,depthWrite:false});
   scene.add(new THREE.Points(smokeGeo, smokeMat));
   smokeTs  = Array.from({length:28},(_,i)=>i/28);
   smokeOff = Array.from({length:28},()=>({x:(Math.random()-.5)*.3,z:(Math.random()-.5)*.3}));
@@ -1608,8 +1692,8 @@ function curveToSVGPath(curve, segments=30){
 const PART_DEFS = [
   { key:'HP',   color:'var(--group-3)', size:7, count:8,  speed:0.006 },
   { key:'LP',   color:'var(--group-4)', size:7, count:6,  speed:0.006 },
-  { key:'Cond', color:'var(--group-6)', size:5, count:5,  speed:0.005 },
-  { key:'Feed', color:'var(--group-2)', size:5, count:7,  speed:0.005 }
+  { key:'Cond', color:'var(--group-2)', size:5, count:5,  speed:0.005 },
+  { key:'Feed', color:'var(--group-7)', size:5, count:7,  speed:0.005 }
 ];
 
 const particleState = {};
@@ -1619,9 +1703,8 @@ PART_DEFS.forEach(def=>{
   for(let i=0;i<def.count;i++){
     const c = document.createElementNS('http://www.w3.org/2000/svg','circle');
     c.setAttribute('r', def.size);
-    c.style.fill = def.color;
-    c.style.stroke = 'var(--stage)'; c.style.strokeWidth = '1.5';
-    c.style.filter = `drop-shadow(0 0 ${def.size-1}px ${def.color})`;
+    c.setAttribute('fill', def.color);
+    c.setAttribute('filter', `drop-shadow(0 0 ${def.size-1}px ${def.color})`);
     grp.appendChild(c);
     ps.push({ el:c, t: i/def.count });
   }
@@ -1634,7 +1717,7 @@ function updateParticles(n){
     const cur = PIPE_CURVES[def.key];
     const spd = def.speed * (0.6 + n * 1.8);
     st.ps.forEach(p=>{
-      p.t = (p.t + (flowPaused?0:spd)) % 1;
+      p.t = (p.t + spd) % 1;
       const wp = cur.getPoint(p.t);
       const sc = proj3D(new THREE.Vector3(wp.x, wp.y, wp.z));
       p.el.setAttribute('cx', sc.x.toFixed(1));
@@ -1661,7 +1744,7 @@ function drawArrows(groupId, curve, color, count=3){
     const tri = document.createElementNS('http://www.w3.org/2000/svg','polygon');
     const sz = 8;
     tri.setAttribute('points', `${sz},0 ${-sz*.6},${sz*.5} ${-sz*.6},${-sz*.5}`);
-    tri.style.fill = color; tri.style.stroke = 'var(--stage-ink)'; tri.style.strokeWidth = '.75';
+    tri.setAttribute('fill', color);
     tri.setAttribute('transform', `translate(${s.x.toFixed(1)},${s.y.toFixed(1)}) rotate(${ang.toFixed(1)})`);
     tri.setAttribute('opacity','0.85');
     grp.appendChild(tri);
@@ -1673,8 +1756,8 @@ function updatePipePaths(){
   const pipes = [
     {svgId:'pipeHP',  arrowId:'arrowsHP',  curve:PIPE_CURVES.HP,   color:'var(--group-3)'},
     {svgId:'pipeLP',  arrowId:'arrowsLP',  curve:PIPE_CURVES.LP,   color:'var(--group-4)'},
-    {svgId:'pipeCond',arrowId:'arrowsCond',curve:PIPE_CURVES.Cond, color:'var(--group-6)'},
-    {svgId:'pipeFeed',arrowId:'arrowsFeed',curve:PIPE_CURVES.Feed, color:'var(--group-2)'}
+    {svgId:'pipeCond',arrowId:'arrowsCond',curve:PIPE_CURVES.Cond, color:'var(--group-2)'},
+    {svgId:'pipeFeed',arrowId:'arrowsFeed',curve:PIPE_CURVES.Feed, color:'var(--group-7)'}
   ];
   pipes.forEach(p=>{
     const d = curveToSVGPath(p.curve);
@@ -1693,6 +1776,7 @@ const LABEL_ANCHORS = {
   condenser: {fx:0.68, fy:0.06},
   pump:      {fx:0.50, fy:0.72}
 };
+// SB_OFF removed — step badges are now embedded inside label cards (no overlap)
 
 function positionLabel(id){
   if(!camera) return;
@@ -1724,7 +1808,7 @@ let t=0, animStarted=false;
 function startAnimation(){
   if(animStarted) return; animStarted=true;
   (function loop(){
-    requestAnimationFrame(loop); if(!flowPaused) t+=.016;
+    requestAnimationFrame(loop); t+=.016;
     const n = (currentP-4)/16;
     bladeGrp.rotation.x = t*(1.2+n*5);
     fanTorus.rotation.y = t*1.8;
@@ -1734,7 +1818,7 @@ function startAnimation(){
     boilerBodyMat.emissiveIntensity = .06+n*.5;
     if(autoRotate){ rotAngle+=.005; camera.position.x=1.5+camDist*.35*Math.sin(rotAngle); camera.position.z=camDist*Math.cos(rotAngle); camera.lookAt(1.5,1,0); }
     const sa=smokeGeo.attributes.position.array, ss=.012+n*.02;
-    if(!flowPaused) for(let i=0;i<smokeTs.length;i++){
+    for(let i=0;i<smokeTs.length;i++){
       smokeTs[i]+=ss*.016; const yy=smokeTs[i]*3.2;
       sa[i*3]=-6+smokeOff[i].x*(1+smokeTs[i]); sa[i*3+1]=3.5+yy; sa[i*3+2]=smokeOff[i].z*(1+smokeTs[i]);
       if(yy>3.8) smokeTs[i]=0;
@@ -1749,57 +1833,40 @@ function startAnimation(){
 }
 
 /* ════════════════════════════════════════════
-   CAMERA CONTROLS — zoom + / − (25% steps, 100–250%), Front and Orbit
+   CAMERA CONTROLS
 ════════════════════════════════════════════ */
 function safeBtn(id,fn){ const el=document.getElementById(id); if(el) el.addEventListener('click',fn); }
-let zoom=1;
-function setZoom(z){
-  zoom=Math.min(2.5,Math.max(1,Math.round(z*4)/4)); camDist=13*Math.max(1,1.6/Math.max(.3,(W||1)/(H||1)))/zoom; /* narrow stages: pull the camera back so the whole loop fits */
-  if(!autoRotate&&camera){camera.position.z=camDist;camera.lookAt(1.5,1,0);}
-  $('zoomIn').disabled=zoom>=2.5; $('zoomOut').disabled=zoom<=1;
-}
-safeBtn('zoomIn',()=>setZoom(zoom+.25));
-safeBtn('zoomOut',()=>setZoom(zoom-.25));
-function setOrbit(on){
-  autoRotate=on;
-  $('btnRotate').setAttribute('aria-pressed',on); $('btnFront').setAttribute('aria-pressed',!on);
+safeBtn('btnZoomIn',()=>{ camDist=Math.max(5.5,camDist-1.5); if(!autoRotate&&camera){camera.position.z=camDist;camera.lookAt(1.5,1,0);} });
+safeBtn('btnZoomOut',()=>{ camDist=Math.min(22,camDist+1.5); if(!autoRotate&&camera){camera.position.z=camDist;camera.lookAt(1.5,1,0);} });
+safeBtn('btnRotate',()=>{
+  autoRotate=!autoRotate;
+  const b=document.getElementById('btnRotate'); if(b) b.classList.toggle('on',autoRotate);
   if(!autoRotate&&camera){camera.position.set(CAM.x,CAM.y,camDist);camera.lookAt(1.5,1,0);}
-}
-safeBtn('btnRotate',()=>setOrbit(!autoRotate));
-function frontView(){
-  autoRotate=false; rotAngle=0;
-  $('btnRotate').setAttribute('aria-pressed',false); $('btnFront').setAttribute('aria-pressed',true);
-  if(camera) gsap.to(camera.position,{x:CAM.x,y:CAM.y,z:camDist,duration:RM?0:.6,ease:'power2.out',onUpdate:()=>camera.lookAt(1.5,1,0)});
-}
-safeBtn('btnFront',frontView);
-stageEl.addEventListener('wheel',e=>{ e.preventDefault(); setZoom(zoom+(e.deltaY<0?.25:-.25)); },{passive:false});
-stageEl.addEventListener('keydown',e=>{ if(e.target!==stageEl) return; if(e.key==='+'||e.key==='='||e.code==='NumpadAdd'){ e.preventDefault(); setZoom(zoom+.25); } else if(e.key==='-'||e.key==='_'||e.code==='NumpadSubtract'){ e.preventDefault(); setZoom(zoom-.25); } });
+});
+safeBtn('btnReset',()=>{
+  camDist=13; autoRotate=false; rotAngle=0;
+  const b=document.getElementById('btnRotate'); if(b) b.classList.remove('on');
+  if(camera) gsap.to(camera.position,{x:CAM.x,y:CAM.y,z:CAM.z,duration:.6,ease:'power2.out',onUpdate:()=>camera.lookAt(1.5,1,0)});
+});
 
 /* ════════════════════════════════════════════
    CONTENT DATA
 ════════════════════════════════════════════ */
 const COMP_DESC = {
   boiler:   "The <strong>Boiler</strong> burns fuel to turn water into high-pressure steam. Higher pressure = hotter steam = more energy for the turbine.",
-  turbine:  "The <strong>Turbine</strong> — high-pressure steam pushes the blades, spinning a generator. More pressure = faster spin = more electricity.",
+  turbine:  "The <strong>Turbine</strong> — high-pressure steam pushes the blades, spinning a generator. More pressure = faster spin = more electricity!",
   condenser:"The <strong>Condenser</strong> cools steam back to liquid water. Its temperature stays nearly <strong>constant</strong> regardless of boiler pressure.",
-  pump:     "The <strong>Pump</strong> pushes liquid water back up to boiler pressure to repeat the cycle. Water is much easier to pump than steam."
+  pump:     "The <strong>Pump</strong> pushes liquid water back up to boiler pressure to repeat the cycle. Water is much easier to pump than steam!"
 };
-const NAMES = {boiler:'① Boiler',turbine:'② Turbine',condenser:'③ Condenser',pump:'④ Pump'};
-const GROUP = {boiler:3,turbine:4,condenser:6,pump:2};
-const SHORT = {
-  boiler:   'Fuel heat boils water into high-pressure steam — the hot side, T<sub>H</sub>.',
-  turbine:  'Steam expands through the blades, spinning the generator — <mark>work out</mark>.',
-  condenser:'Cold water turns steam back to liquid — the cold side stays 42 °C.',
-  pump:     'Liquid is pumped back to boiler pressure — far easier than steam.'
-};
+const NAMES = {boiler:'🔥 Boiler',turbine:'⚙️ Turbine',condenser:'❄️ Condenser',pump:'💧 Pump'};
 
 const MSGS = [
-  { max:6.5,  badge:"LOW",     title:"Steam is barely awake",           body:"Cool, slow steam — little work done per kilogram." },
-  { max:9.5,  badge:"WARMING", title:"Steam is warming up",             body:"Hotter and faster — watch the particles speed up." },
-  { max:12.5, badge:"WORKING", title:"Steam is working hard",           body:"Where many older power stations run." },
-  { max:15.5, badge:"HOT",     title:"Hot, dense steam",                body:"Like squeezing more people onto the same bus. Modern plants run here." },
-  { max:18,   badge:"NEAR SC", title:"Approaching the critical point",  body:"Near the point where water can't decide if it's liquid or gas." },
-  { max:99,   badge:"ULTRA",   title:"Elite territory",                 body:"The supercritical range real ultra-efficient plants aim for." }
+  { max:6.5,  emoji:"🥱", color:"var(--group-4-ink)", badge:"LOW",    bc:"var(--group-4-soft)", title:"Steam is barely awake!",              body:"Like a sleepy person — cool, slow, barely doing any work. Only about 3 in every 10 units of heat become electricity." },
+  { max:9.5,  emoji:"☕", color:"var(--group-1-ink)", badge:"WARMING",bc:"var(--group-1-soft)", title:"Steam is having its morning coffee!", body:"Getting hotter and faster! Watch the particles speed up. About 3.5 in 10 units of heat become electricity." },
+  { max:12.5, emoji:"🏃", color:"var(--tension-ink)", badge:"WORKING",bc:"var(--tension-wash)", title:"Steam is working hard!",              body:"This is where most real power stations run! Steam is hot (~330°C) rushing at full speed. Almost 4 in 10 units become electricity!" },
+  { max:15.5, emoji:"🔥", color:"var(--group-5-ink)", badge:"HOT",    bc:"var(--group-5-soft)", title:"Steam is on fire — literally!",      body:"Over 380°C! Super dense steam like squeezing more people on the same bus. Modern plants run here. About 4 in 10 units!" },
+  { max:18,   emoji:"🚀", color:"var(--group-7-ink)", badge:"NEAR SC",bc:"var(--group-7-soft)", title:"Water is losing its mind!",          body:"Near the 'critical point' where water can't decide if it's liquid or gas! Nearly 4.4 in 10 units!" },
+  { max:99,   emoji:"🌋", color:"var(--group-3-ink)", badge:"ULTRA",  bc:"var(--group-3-soft)", title:"Maximum power — elite territory!",  body:"Ultra-supercritical! Real plants in China run like this. Max particles, max glow. 4.7 in 10 units!" }
 ];
 function getMsg(p){ return MSGS.find(m=>p<m.max)||MSGS[MSGS.length-1]; }
 
@@ -1807,26 +1874,19 @@ function getMsg(p){ return MSGS.find(m=>p<m.max)||MSGS[MSGS.length-1]; }
    UI STATE
 ════════════════════════════════════════════ */
 let cycleData = computeCycle(4), prevData = null, selId = 'boiler';
-const fmt=(x,d=1)=>x.toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d});
-function narrate(t,step){ $('narText').innerHTML=t; if(step) $('narStep').textContent=step; }
-function explainLive(){
-  const d=cycleData;
-  narrate(`${fmt(d.p)} MPa boils water at ${fmt(d.Tsat,0)} °C → hotter T<sub>H</sub>, efficiency <mark>${fmt(d.eff*100)}%</mark>.`, getMsg(d.p).badge);
-}
 
-function selectComp(id, quiet){
+function selectComp(id){
   selId = id;
   document.querySelectorAll('.comp-lbl').forEach(el=>el.classList.toggle('sel', el.id==='lbl-'+id));
-  document.querySelectorAll('.click-ring').forEach(r=>{ r.style.display='none'; });
+  document.querySelectorAll('.click-ring').forEach(r=>{ if(r.id!=='ring-boiler') r.style.display='none'; });
   const ring = document.getElementById('ring-'+id);
-  if(ring && !quiet) { ring.style.display='block'; setTimeout(()=>{ if(ring) ring.style.display='none'; },2000); }
-  $('comps').querySelectorAll('.lab-option').forEach(b=>b.setAttribute('aria-pressed', b.dataset.v===id));
+  if(ring) { ring.style.display='block'; setTimeout(()=>{ if(ring) ring.style.display='none'; },2000); }
   updatePanel();
-  if(!quiet){ narrate(SHORT[id], NAMES[id].slice(2).toUpperCase()); if(!RM) gsap.fromTo(document.getElementById('lbl-'+id),{scale:1.1},{scale:1,duration:.25,ease:'back.out(2)'}); }
+  gsap.fromTo(document.getElementById('lbl-'+id),{scale:1.1},{scale:1,duration:.25,ease:'back.out(2)'});
 }
 
 function chgTag(id, cur, prev){
-  if(!prev) return {c:'same',t:id==='condenser'?'→ constant':'→ initial'};
+  if(!prev) return {c:'same',t:'→ init'};
   const d = cur[id].temp - prev[id].temp;
   if(Math.abs(d)<1) return {c:'same',t:'→ same'};
   return d>0 ? {c:'up',t:'↑ +'+Math.abs(Math.round(d))+'°C'} : {c:'down',t:'↓ −'+Math.abs(Math.round(d))+'°C'};
@@ -1837,45 +1897,77 @@ function updatePanel(){
   const data = {boiler:d.boiler,turbine:d.turbine,condenser:d.condenser,pump:d.pump};
   const el = id => document.getElementById(id);
   const set = (id,v) => { const e=el(id); if(e) e.textContent=v; };
-  const pn = el('panelName'); pn.innerHTML = `<span class="lab-gname lab-group-${GROUP[selId]}"><span class="lab-gdot"></span>${NAMES[selId]}</span>`;
-  set('panelTemp',  data[selId].temp+' °C');
+  set('panelName', NAMES[selId]);
+  set('panelTemp',  data[selId].temp+'°C');
   set('panelPress', data[selId].pressure+' kPa');
-  set('panelChg', chgTag(selId, cycleData, prevData).t);
   const pd = el('panelDesc'); if(pd) pd.innerHTML = COMP_DESC[selId];
   const ep = (d.eff*100).toFixed(1);
+  set('effVal', ep+'%');
+  const eb = el('effBar'); if(eb) eb.style.width=(d.eff/0.47*100)+'%';
   ['boiler','turbine','condenser','pump'].forEach(id=>{
     set('ld-'+id, data[id].temp+'°C · '+data[id].pressure+' kPa');
     const ch = chgTag(id, cycleData, prevData);
     const ce = el('lc-'+id); if(ce){ ce.textContent=ch.t; ce.className='clc '+ch.c; }
   });
-  set('ln-bt', String(data.boiler.temp));
-  set('ln-tt', String(data.turbine.temp));
-  set('ln-eff', ep);
-  set('caption', `PRESSURE ${d.p.toFixed(1)} MPA · CONDENSER ${d.condenser.temp} °C`);
-  renderCalc(); renderLevels(); markUpdates();
+  set('ln-bt', data.boiler.temp+'°C');
+  set('ln-tt', data.turbine.temp+'°C');
+  set('ln-eff', ep+'%');
 }
 
-function renderCalc(){
-  const d=cycleData, Th=d.Th_K.toFixed(1), Tc=d.Tc_K.toFixed(1);
-  const car=(d.carnot*100).toFixed(1), eff=(d.eff*100).toFixed(1);
-  $('calc').innerHTML=`<li><span class="k">Operating conditions</span><code>p = ${d.p.toFixed(1)} MPa · T<sub>sat</sub> = ${d.Tsat.toFixed(1)} °C</code></li>
-   <li><span class="k">Hot and cold sides</span><code>T<sub>H</sub> = ${d.boiler.temp} °C = ${Th} K · T<sub>C</sub> = ${d.condenser.temp} °C = ${Tc} K</code></li>
-   <li><span class="k">Carnot (max) efficiency</span><code>η<sub>C</sub> = 1 − T<sub>C</sub> ÷ T<sub>H</sub> = 1 − ${Tc} ÷ ${Th} = <b>${car}%</b></code></li>
-   <li><span class="k">Actual Rankine efficiency</span><code>η = η<sub>C</sub> × 0.88 = ${car}% × 0.88 = <b>${eff}%</b></code></li>
-   <li><span class="k">In plain numbers</span><code>100 kJ heat in → <b>${eff} kJ</b> electricity · ${(100-parseFloat(eff)).toFixed(1)} kJ to the condenser</code></li>`;
-}
-function renderLevels(){
-  const p=cycleData.p, cur=getMsg(p); let lo=4;
-  $('levels').innerHTML=MSGS.map(m=>{ const hi=Math.min(20,m.max); const row=`<tr class="${m===cur?'is-now':''}"><td>${lo}–${hi} MPa</td><td class="nm">${m.title}</td><td>${(computeCycle(hi).eff*100).toFixed(1)}%</td></tr>`; lo=hi; return row; }).join('');
-  $('levelNote').innerHTML=`<b>${cur.title}.</b> ${cur.body}`;
-}
-
-let lastMsg = null;
+let lastMsg = null, liveTimer = null;
 function updateMessage(p){
   const msg = getMsg(p);
-  $('hint').innerHTML = `<b>${msg.title}.</b> ${(cycleData.eff*10).toFixed(1)} of every 10 units of heat become electricity.`;
   if(msg===lastMsg) return; lastMsg=msg;
+  const box = document.getElementById('msgBox');
+  if(!box) return;
+  gsap.to(box,{opacity:0,y:3,duration:.12,onComplete:()=>{
+    const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
+    set('msgEmoji',msg.emoji);
+    const t=document.getElementById('msgTitle'); if(t){t.textContent=msg.title;t.style.color=msg.color;}
+    set('msgBody',msg.body);
+    const b=document.getElementById('msgBadge');
+    if(b){b.textContent=msg.badge;b.style.background=msg.bc;b.style.color=msg.color;b.style.borderColor=msg.color;}
+    gsap.to(box,{opacity:1,y:0,duration:.2,ease:'power2.out'});
+  }});
+  const le=document.getElementById('liveEvent');
+  const ee=document.getElementById('leEmoji');
+  const et=document.getElementById('leText');
+  if(le&&ee&&et){
+    ee.textContent=msg.emoji; et.textContent=msg.title;
+    le.classList.add('show');
+    if(liveTimer) clearTimeout(liveTimer);
+    liveTimer = setTimeout(()=>le.classList.remove('show'),2800);
+  }
 }
+
+/* ════════════════════════════════════════════
+   MODAL
+════════════════════════════════════════════ */
+function buildModal(){
+  const d=cycleData, Th=d.Th_K.toFixed(1), Tc=d.Tc_K.toFixed(1);
+  const car=(d.carnot*100).toFixed(1), eff=(d.eff*100).toFixed(1);
+  return `<div class="cb2"><div class="ct">Operating Conditions</div>
+    <div class="cr2"><span class="ck">Boiler Pressure</span><span class="cv">${d.p.toFixed(1)} MPa</span></div>
+    <div class="cr2"><span class="ck">Sat. Temperature</span><span class="cv">${d.Tsat.toFixed(1)}°C</span></div>
+    <div class="cr2"><span class="ck">Hot temp T_H</span><span class="cv">${d.boiler.temp}°C = ${Th} K</span></div>
+    <div class="cr2"><span class="ck">Cold temp T_C</span><span class="cv">${d.condenser.temp}°C = ${Tc} K</span></div></div>
+  <div class="cb2"><div class="ct">Carnot (Max) Efficiency</div>
+    <p style="font:400 13px/20px var(--font-sans);color:var(--ink-2);margin:0 0 8px">No engine can beat Carnot — physics!</p>
+    <div class="cf">η_Carnot = 1 − Tc / Th\n= 1 − ${Tc} / ${Th}\n= ${car}%</div></div>
+  <div class="cb2"><div class="ct">Actual Rankine Efficiency</div>
+    <div class="cf">η_Rankine = η_Carnot × 0.88\n= ${car}% × 0.88 = ${eff}%</div></div>
+  <div class="cb2"><div class="ct">In Plain English</div>
+    <div class="cr2"><span class="ck">Heat in</span><span class="cv">100 units</span></div>
+    <div class="cr2"><span class="ck">Electricity out</span><span class="cv">${eff} units ✅</span></div>
+    <div class="cr2"><span class="ck">Heat wasted</span><span class="cv">${(100-parseFloat(eff)).toFixed(1)} units ❌</span></div></div>
+  <div class="cres"><div class="crl">EFFICIENCY AT ${d.p.toFixed(1)} MPa</div>
+    <div class="crv">${eff}%</div>
+    <div style="font:400 13px/20px var(--font-sans);color:var(--ink);margin-top:4px">Every 100 kJ heat → ${eff} kJ electricity</div></div>`;
+}
+safeBtn('effCalcBtn',()=>{ const m=document.getElementById('modalOvl'); if(m){document.getElementById('modalContent').innerHTML=buildModal();m.classList.add('open');}});
+safeBtn('modalClose',()=>{ const m=document.getElementById('modalOvl'); if(m) m.classList.remove('open');});
+const mo=document.getElementById('modalOvl');
+if(mo) mo.addEventListener('click',e=>{if(e.target===mo) mo.classList.remove('open');});
 
 /* ════════════════════════════════════════════
    SLIDER
@@ -1886,85 +1978,149 @@ function applyP(p, init=false){
   currentP = p; cycleData = computeCycle(p);
   const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
   set('pressDisp', p.toFixed(1)+' MPa');
-  if(slider){ slider.value=p; slider.style.setProperty('--p', ((p-4)/16*100).toFixed(1)+'%'); }
+  if(slider) slider.style.setProperty('--pct', ((p-4)/16*100).toFixed(1)+'%');
   if(boilerPL) boilerPL.intensity = .5+((p-4)/16)*1.8;
   if(flameMat1) flameMat1.emissiveIntensity = .6+((p-4)/16)*1.2;
   if(flameMat2) flameMat2.emissiveIntensity = .7+((p-4)/16)*1.3;
-  updatePanel(); updateMessage(p); explainLive();
-}
-function pulseBadges(){
-  if(RM) return;
-  ['boiler','turbine','condenser','pump'].forEach((id,i)=>{
-    const b=document.getElementById('sb-'+id);
-    if(!b) return;
-    setTimeout(()=>{ b.classList.add('pulse'); setTimeout(()=>b.classList.remove('pulse'),600); }, i*150);
-  });
+  updatePanel(); updateMessage(p);
 }
 if(slider){
-  slider.addEventListener('input',()=>{ applyP(parseFloat(slider.value)); pulseBadges(); });
+  slider.addEventListener('input',()=>{
+    applyP(parseFloat(slider.value));
+    const sb=document.getElementById('startBadge'); if(sb) sb.classList.add('gone');
+    ['boiler','turbine','condenser','pump'].forEach((id,i)=>{
+      const b=document.getElementById('sb-'+id);
+      if(!b) return;
+      setTimeout(()=>{ b.classList.add('pulse'); setTimeout(()=>b.classList.remove('pulse'),600); }, i*150);
+    });
+  });
 }
-function nudge(dp){ const p=Math.round(Math.min(20,Math.max(4,currentP+dp))*5)/5; if(p!==currentP){ applyP(p); pulseBadges(); } }
-
-$('comps').addEventListener('click',e=>{ const b=e.target.closest('.lab-option'); if(b) selectComp(b.dataset.v); });
 
 /* ════════════════════════════════════════════
-   PLAY / PAUSE · RESET
+   GUIDED TOUR — 6 sequential steps
+   FIX: Removed all tourArrow references.
+   Tour steps no longer use floating Unicode
+   arrow characters — highlights use CSS glow.
 ════════════════════════════════════════════ */
-function renderTransport(){
-  $('playBtn').innerHTML=(flowPaused?ICON_PLAY:ICON_PAUSE)+`<span>${flowPaused?'Play':'Pause'}</span>`;
-  $('status').dataset.state=flowPaused?'paused':'running'; $('statusText').textContent=flowPaused?'Paused':'Flowing';
+const TOUR_STEPS = [
+  {
+    title:"Meet the Rankine Cycle! 🔁",
+    body:"This is a thermal power plant. Water turns to steam, steam spins a turbine, condenser cools it back — over and over. You'll see 4 components connected by coloured pipes.",
+    target:null,
+    highlight:null,
+    cardPos:{left:'50%', top:'50%', transform:'translate(-50%,-50%)'},
+    msgEmoji:"🏭", msgTitle:"You're looking at a real power plant!", msgBody:"Steam flows in a continuous loop through 4 components. Follow the numbered markers ①②③④ to trace the path."
+  },
+  {
+    title:"① The Boiler — where it all starts 🔥",
+    body:"The boiler (left, red cylinder) burns fuel and heats water until it becomes high-pressure steam. Watch it glow brighter as you increase pressure later!",
+    target:'lbl-boiler',
+    highlight:'lbl-boiler',
+    cardPos:{left:'55%',top:'30%'},
+    msgEmoji:"🔥", msgTitle:"① Boiler: Water becomes steam here", msgBody:"High-pressure steam carries huge amounts of energy — like a compressed spring ready to release!"
+  },
+  {
+    title:"② The Turbine — electricity is made here ⚙️",
+    body:"Steam rushes from the boiler into the turbine (centre, blue cylinder). It pushes the spinning blades — those blades drive a generator that makes electricity!",
+    target:'lbl-turbine',
+    highlight:'lbl-turbine',
+    cardPos:{left:'66%',top:'30%'},
+    msgEmoji:"⚙️", msgTitle:"② Turbine: Steam → Spinning → Electricity", msgBody:"The faster steam enters, the faster the blades spin and the more electricity is generated!"
+  },
+  {
+    title:"③ The Condenser — cooling down ❄️",
+    body:"Low-pressure steam exits the turbine and enters the condenser (right, teal box). Cold water cools it back to liquid. This is why power plants are near rivers or the sea!",
+    target:'lbl-condenser',
+    highlight:'lbl-condenser',
+    cardPos:{left:'38%',top:'30%'},
+    msgEmoji:"❄️", msgTitle:"③ Condenser: Steam cools back to water", msgBody:"The condenser temperature stays constant — it's always rejecting heat to the cold river or sea."
+  },
+  {
+    title:"④ The Pump — and back to the start 💧",
+    body:"The pump (centre-right) squeezes liquid water back up to boiler pressure. Pumping liquid uses far less energy than compressing steam. Then the cycle repeats!",
+    target:'lbl-pump',
+    highlight:'lbl-pump',
+    cardPos:{left:'30%',top:'auto',bottom:'180px'},
+    msgEmoji:"💧", msgTitle:"④ Pump: Water back to high pressure", msgBody:"This completes the loop! ① Boiler → ② Turbine → ③ Condenser → ④ Pump → back to ① Boiler."
+  },
+  {
+    title:"Now try the slider! 🎛️",
+    body:"Drag the <strong>Steam Pressure slider</strong> in the left panel. Watch: particles speed up, the boiler glows brighter, turbine spins faster, and efficiency changes!",
+    target:'sliderSection',
+    highlight:'sliderSection',
+    cardPos:{left:'40%',top:'50%',transform:'translateY(-50%)'},
+    msgEmoji:"🎛️", msgTitle:"Your turn — drag the pressure slider!", msgBody:"Watch ALL four components respond simultaneously. Higher pressure = hotter steam = more electricity!"
+  }
+];
+
+let tourStep = 0, tourActive = true;
+
+function showTourStep(step){
+  if(step >= TOUR_STEPS.length){ endTour(); return; }
+  const s = TOUR_STEPS[step];
+  const card = document.getElementById('tourCard');
+  if(!card) return;
+
+  document.getElementById('tcStep').textContent = `STEP ${step+1} OF ${TOUR_STEPS.length}`;
+  document.getElementById('tcTitle').textContent = s.title;
+  document.getElementById('tcBody').innerHTML    = s.body;
+
+  const dots = document.getElementById('tcDots');
+  if(dots){
+    dots.innerHTML = '';
+    TOUR_STEPS.forEach((_,i)=>{
+      const d=document.createElement('div');
+      d.className='tc-dot'+(i===step?' on':'');
+      dots.appendChild(d);
+    });
+  }
+
+  document.querySelectorAll('.tour-highlight').forEach(el=>el.classList.remove('tour-highlight'));
+  if(s.highlight){
+    const hl = document.getElementById(s.highlight);
+    if(hl) hl.classList.add('tour-highlight');
+  }
+
+  card.style.left        = s.cardPos.left        || 'auto';
+  card.style.top         = s.cardPos.top         || 'auto';
+  card.style.bottom      = s.cardPos.bottom      || 'auto';
+  card.style.right       = s.cardPos.right       || 'auto';
+  card.style.transform   = s.cardPos.transform   || '';
+
+  card.classList.remove('hidden');
+
+  // FIX: No tourArrow manipulation — element removed entirely
+
+  if(s.msgTitle){
+    const t = document.getElementById('msgTitle');
+    const b = document.getElementById('msgBody');
+    const e = document.getElementById('msgEmoji');
+    if(t){ t.textContent=s.msgTitle; t.style.color='var(--ink)'; }
+    if(b) b.textContent = s.msgBody;
+    if(e) e.textContent = s.msgEmoji;
+  }
+
+  const compMap = {boiler:'boiler',turbine:'turbine',condenser:'condenser',pump:'pump'};
+  if(s.target && compMap[s.target.replace('lbl-','')]){
+    selectComp(s.target.replace('lbl-',''));
+  }
 }
-function play(){ flowPaused=false; renderTransport(); }
-function pause(){ flowPaused=true; renderTransport(); }
-function toast(msg,ms){ const l=$('toastLayer'); l.innerHTML=`<div class="lab-toast">${msg}</div>`; clearTimeout(toast.t); toast.t=setTimeout(()=>l.innerHTML='',ms||2600); }
-function reset(){ applyP(4,true); selectComp('boiler',true); setZoom(1); frontView(); toast('Reset to 4.0 MPa and the front view.'); }
-$('playBtn').onclick=()=>flowPaused?play():pause();
-$('resetBtn').onclick=reset;
 
-/* ---------- results tabs ---------- */
-const seen={}; let activeTab='compPanel';
-function showTab(id){ activeTab=id; document.querySelectorAll('#resTabs [data-tab]').forEach(b=>{ const on=b.dataset.tab===id; b.setAttribute('aria-pressed',on); if(on) b.classList.remove('has-update'); }); document.querySelectorAll('.lab-results__tabset > .lab-panel').forEach(p=>p.hidden=p.id!==id); seen[id]=$(id).innerText; }
-function markUpdates(){ document.querySelectorAll('#resTabs [data-tab]').forEach(b=>{ const id=b.dataset.tab,t=$(id).innerText; if(id!==activeTab&&seen[id]!==undefined&&seen[id]!==t) b.classList.add('has-update'); if(seen[id]===undefined||id===activeTab) seen[id]=t; }); }
-$('resTabs').addEventListener('click',e=>{ const b=e.target.closest('[data-tab]'); if(b) showTab(b.dataset.tab); });
+function endTour(){
+  tourActive = false;
+  const card = document.getElementById('tourCard'); if(card) card.classList.add('hidden');
+  document.querySelectorAll('.tour-highlight').forEach(el=>el.classList.remove('tour-highlight'));
+  const sb = document.getElementById('startBadge'); if(sb) sb.classList.remove('gone');
+  const t=document.getElementById('msgTitle'), b=document.getElementById('msgBody'), e=document.getElementById('msgEmoji');
+  if(t){ t.textContent="Now drag the slider to explore!"; t.style.color='var(--purple)'; }
+  if(b) b.textContent="Move the Boiler Pressure slider to see all 4 components react. Click any component label for details.";
+  if(e) e.textContent="🎛️";
+}
 
-/* ---------- learning index ---------- */
-const shell=$('shell'), narrow=()=>matchMedia('(max-width: 859px)').matches;
-function setDrawer(s){ shell.dataset.drawer=s; const open=s==='open',h=$('liHandle'); h.setAttribute('aria-expanded',open); h.setAttribute('aria-label',open?'Collapse learning index':'Expand learning index'); h.innerHTML=open?`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>`:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>`; if(innerWidth>=1500) store.set('labs-drawer',s); }
-$('liHandle').onclick=()=>setDrawer(shell.dataset.drawer==='open'?'collapsed':'open'); $('liClose').onclick=()=>setDrawer('collapsed'); $('liScrim').onclick=()=>setDrawer('collapsed'); $('indexBtn').onclick=()=>setDrawer('open');
-function openChapter(b,open){ document.querySelectorAll('.li-item').forEach(x=>{ const on=open&&x===b; x.setAttribute('aria-expanded',on); $(x.getAttribute('aria-controls')).hidden=!on; }); }
-$('liList').addEventListener('click',e=>{ const b=e.target.closest('.li-item'); if(!b) return; if(shell.dataset.drawer==='collapsed'&&!narrow()){ setDrawer('open'); openChapter(b,true); return; } openChapter(b,b.getAttribute('aria-expanded')!=='true'); });
-function setFull(on,fromNative){ shell.dataset.full=on; const f=$('fullBtn'); f.setAttribute('aria-pressed',on); f.setAttribute('aria-label',on?'Exit full screen':'Full screen'); f.innerHTML=on?`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" x2="21" y1="10" y2="3"/><line x1="3" x2="10" y1="21" y2="14"/></svg>`:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/></svg>`;
-  if(on){ if(!fromNative&&shell.requestFullscreen&&!document.fullscreenElement) shell.requestFullscreen().catch(()=>{}); toast('Full screen. Press Esc to see the learning index.',3200); } else { if(document.fullscreenElement&&document.exitFullscreen) document.exitFullscreen().catch(()=>{}); setDrawer('open'); } }
-$('fullBtn').onclick=()=>setFull(shell.dataset.full!=='true');
-document.addEventListener('fullscreenchange',()=>{ if(!document.fullscreenElement&&shell.dataset.full==='true') setFull(false,true); });
-matchMedia('(max-width: 1499px)').addEventListener('change',e=>setDrawer(e.matches?'collapsed':(store.get('labs-drawer')||'open')));
-document.addEventListener('keydown',e=>{
-  if(!$('tourCard').hidden){ if(e.key==='Escape') endTour(); return; }
-  if(e.key==='Escape'){ if(shell.dataset.full==='true') setFull(false); else setDrawer('open'); const c=document.querySelector('.li-item[aria-expanded="true"]')||document.querySelector('.li-item'); c&&c.focus(); return; }
-  if(e.target.closest('input,textarea,select')) return;
-  if(e.key===' '){ e.preventDefault(); flowPaused?play():pause(); }
-  else if(e.key==='ArrowRight'){ e.preventDefault(); nudge(1); } else if(e.key==='ArrowLeft'){ e.preventDefault(); nudge(-1); }
-  else if(/^[1-4]$/.test(e.key)) selectComp(['boiler','turbine','condenser','pump'][+e.key-1]);
-  else if(e.key==='r'||e.key==='R') reset(); else if(e.key==='f'||e.key==='F') setFull(shell.dataset.full!=='true'); else if(e.key==='?') startTour(); });
-
-/* ---------- guided tour (from the original's six steps) ---------- */
-const TOUR=[
-  ['stage','A thermal power plant: water turns to steam, spins a turbine, cools and goes round again. Follow the markers ① → ④.'],
-  ['lbl-boiler','① Boiler — fuel heats water into high-pressure steam. It glows brighter as you raise the pressure.'],
-  ['lbl-turbine','② Turbine — steam pushes the blades, which drive the generator that makes electricity.'],
-  ['lbl-condenser','③ Condenser — cold river or sea water turns the steam back to liquid. Its temperature barely changes.'],
-  ['lbl-pump','④ Pump — squeezes the liquid back up to boiler pressure. Then the loop repeats.'],
-  ['sliderSection','Your turn: drag the boiler pressure. Particles speed up, the turbine spins faster and efficiency rises.'],
-  ['calcPanel','The working, live — the Carnot limit and the real Rankine efficiency.']];
-let ti=-1, wasPaused=false;
-function placeT(){ const [id,txt]=TOUR[ti], r=$(id).getBoundingClientRect(), sx=scrollX, sy=scrollY;
-  Object.assign($('tourRing').style,{position:'absolute',left:r.left+sx+'px',top:Math.max(0,r.top)+sy+'px',width:r.width+'px',height:Math.min(r.height,innerHeight)+'px'});
-  $('tourStep').textContent=`Tour · ${ti+1} of ${TOUR.length}`; $('tourText').textContent=txt; $('tourNext').textContent=ti===TOUR.length-1?'Done':'Next';
-  const c=$('tourCard'); c.style.position='absolute'; let left=r.right+16+sx, top=Math.max(12,r.top)+sy; if(r.right+316>innerWidth){ left=Math.max(12,Math.min(r.left+sx,innerWidth-312)); top=r.bottom+sy+16; if(r.bottom+180>innerHeight) top=Math.max(12,r.top)+sy+16; } c.style.left=left+'px'; c.style.top=top+'px'; }
-function startTour(){ if(shell.dataset.full==='true') setFull(false); wasPaused=flowPaused; pause(); ti=0; ['tourScrim','tourRing','tourCard'].forEach(i=>$(i).hidden=false); goT(); $('tourNext').focus(); }
-function goT(){ const id=TOUR[ti][0]; if(id.startsWith('lbl-')) selectComp(id.slice(4),true); $(id).scrollIntoView({block:'center'}); setTimeout(placeT,240); }
-function endTour(){ ti=-1; ['tourScrim','tourRing','tourCard'].forEach(i=>$(i).hidden=true); store.set('labs-rankine-tour','1'); if(!wasPaused) play(); }
-$('tourNext').onclick=()=>{ if(ti<TOUR.length-1){ ti++; goT(); } else endTour(); }; $('tourSkip').onclick=endTour; $('tourScrim').onclick=endTour; $('tourBtn').onclick=startTour; addEventListener('resize',()=>{ if(ti>=0) placeT(); });
+const tcNext = document.getElementById('tcNext');
+const tcSkip = document.getElementById('tcSkip');
+if(tcNext) tcNext.addEventListener('click',()=>{ tourStep++; showTourStep(tourStep); });
+if(tcSkip) tcSkip.addEventListener('click',()=>endTour());
 
 /* ════════════════════════════════════════════
    RESIZE
@@ -1978,7 +2134,7 @@ function onResize(){
   renderer.setSize(W,H);
   camera.aspect=W/H;
   camera.updateProjectionMatrix();
-  setZoom(zoom);
+  if(tourActive) showTourStep(tourStep);
 }
 window.addEventListener('resize', onResize);
 new ResizeObserver(onResize).observe(cvWrap);
@@ -1986,14 +2142,8 @@ new ResizeObserver(onResize).observe(cvWrap);
 /* ════════════════════════════════════════════
    BOOT
 ════════════════════════════════════════════ */
-setDrawer(innerWidth<1500?'collapsed':(store.get('labs-drawer')||'open'));
-showTab('compPanel');
 applyP(4, true);
-selectComp('boiler', true);
-setZoom(1);
-play(); // already playing on arrival — every visit and every refresh; only the student pauses it
 
-function fail(){ cvWrap.innerHTML='<div class="gl-fallback">3D needs WebGL, which this browser has switched off. The pressure control, calculation and steam levels still work.</div>'; }
 let _inited = false;
 function tryInit(){
   if(_inited) return;
@@ -2001,9 +2151,9 @@ function tryInit(){
   const sz = cvSize();
   if(sz.W > 10 && sz.H > 10){
     _inited = true; clearInterval(_poll);
-    try{ initThree(); setZoom(zoom); }catch(err){ fail(); return; }
+    initThree();
     requestAnimationFrame(onResize);
-    if(!store.get('labs-rankine-tour')) setTimeout(startTour, 600);
+    setTimeout(()=>showTourStep(0), 600);
   }
 }
 const _poll = setInterval(tryInit, 80);
@@ -2014,27 +2164,11 @@ tryInit();
 })();
 </script>
 <script>
-(function(){
-const $=id=>document.getElementById(id);
-const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
-const mqDark=matchMedia('(prefers-color-scheme: dark)'), phone=()=>matchMedia('(max-width: 859px)').matches;
-const SUN=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>`, MOON=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`;
-// ----- light page and light stage only (no theme button, no stage setting) -----
-document.documentElement.dataset.theme='light';
-function applyStage(v){ $('stage').dataset.stage=v; if(window.labOnStageTheme) window.labOnStageTheme(v); }
-applyStage('light');
-// ----- phone bottom sheet -----
-function setSheet(open){ $('rail').dataset.open=open; $('sheetHandle').setAttribute('aria-expanded',open); $('sheetScrim').hidden=!(open&&phone()); }
-$('sheetHandle').onclick=()=>setSheet($('rail').dataset.open!=='true');
-$('sheetScrim').onclick=()=>setSheet(false);
-(function(){ let y0=null; $('sheetHandle').addEventListener('pointerdown',e=>{ y0=e.clientY; }); window.addEventListener('pointerup',e=>{ if(y0===null) return; const dy=e.clientY-y0; y0=null; if(Math.abs(dy)>30) setSheet(dy<0); }); })();
-$('rail').addEventListener('click',e=>{ if(phone()&&e.target.closest('.lab-rail__body button')) setTimeout(()=>setSheet(false),120); });
-const cap=s=>s?s.charAt(0)+s.slice(1).toLowerCase():'';
-function syncSum(){ const st=$('statusText')?$('statusText').textContent.trim():'', ns=$('narStep')?$('narStep').textContent.trim():''; const t=[cap(st),cap(ns)].filter(Boolean).join(' · ')||'Controls'; if($('sheetSum').textContent!==t) $('sheetSum').textContent=t; }
-const mo=new MutationObserver(syncSum); ['statusText','narStep'].forEach(id=>{ const el=$(id); if(el) mo.observe(el,{subtree:true,childList:true,characterData:true}); }); syncSum();
-// ----- Esc closes the phone sheet before anything else -----
-document.addEventListener('keydown',e=>{ if(e.key!=='Escape') return;
-  if(phone()&&$('rail').dataset.open==='true'){ setSheet(false); e.stopImmediatePropagation(); e.preventDefault(); } },true);
+(function(){ /* phone bottom sheet */
+  const $=id=>document.getElementById(id), phone=()=>matchMedia('(max-width: 859px)').matches;
+  function setSheet(open){ $('rail').dataset.open=open; $('sheetHandle').setAttribute('aria-expanded',open); $('sheetScrim').hidden=!(open&&phone()); }
+  $('sheetHandle').onclick=()=>setSheet($('rail').dataset.open!=='true');
+  $('sheetScrim').onclick=()=>setSheet(false);
 })();
 </script>
 <script>
@@ -2056,16 +2190,6 @@ document.addEventListener('keydown',e=>{ if(e.key!=='Escape') return;
     new MutationObserver(()=>upd(el)).observe(el,{attributes:true,attributeFilter:['style','value']});
     const v=el.closest('.lab-slider')&&el.closest('.lab-slider').querySelector('.lab-slider__value'); if(v) new MutationObserver(()=>upd(el)).observe(v,{childList:true,characterData:true,subtree:true}); });
   addEventListener('resize',all); requestAnimationFrame(all);
-})();
-</script>
-<script>
-(function(){ /* page theme toggle: light by default (or the device setting on a first visit), remembered after; the stage stays light */
-  const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-  const mq=matchMedia('(prefers-color-scheme: dark)'), b=document.getElementById('themeBtn'), SUN=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>`, MOON=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`;
-  function apply(v,save){ document.documentElement.dataset.theme=v; if(save) store.set('labs-theme',v); if(b){ b.innerHTML=v==='dark'?SUN:MOON; b.setAttribute('aria-label',v==='dark'?'Switch to light mode':'Switch to dark mode'); } }
-  if(b) b.onclick=()=>apply(document.documentElement.dataset.theme==='dark'?'light':'dark',true);
-  apply(store.get('labs-theme')||(mq.matches?'dark':'light'),false);
-  mq.addEventListener('change',e=>{ if(!store.get('labs-theme')) apply(e.matches?'dark':'light',false); });
 })();
 </script>
 <script>(function(){ /* responsive v2: phone controls bar (≤25% of the screen), long lists capped at 5 items */
